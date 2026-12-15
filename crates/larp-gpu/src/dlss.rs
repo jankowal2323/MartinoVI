@@ -289,11 +289,6 @@ fn taken() -> u64 {
     }
 }
 
-/// The title's render thread begins a frame: while what is asked is not
-/// what the title was answered with, its request for the frame reset is
-/// raised, here and on this thread so that the frame's end finds it at its
-/// first test (module comment), and at every frame until the reset has
-/// taken it.
 /// Asks the title for a frame reset now, when its reset is hooked: a
 /// change that only a new upscaler context takes (`crate::fsr::ask_version`).
 pub fn ask_reset() {
@@ -304,6 +299,11 @@ pub fn ask_reset() {
     }
 }
 
+/// The title's render thread begins a frame: while what is asked is not
+/// what the title was answered with, its request for the frame reset is
+/// raised, here and on this thread so that the frame's end finds it at its
+/// first test (module comment), and at every frame until the reset has
+/// taken it.
 pub fn render_frame_begins() {
     let request = RESET_REQUEST.load(Relaxed);
     let taken = TAKEN.load(Relaxed);
