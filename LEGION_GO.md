@@ -86,13 +86,13 @@ Otwarty świat (statystyki od 60. s; RAM systemu 12,7 GB, budżet D3D12 na UMA 8
 |---|---|---|---|---|---|---|---|
 | 6: RT wyłączony | 15,1 | 59,8 ms | 205 ms | 1,5 | 284 | 7,6 GB | — |
 | 7: RT włączony | 16,0 | 33,5 ms | 187 ms | 1,7 | 315 | 7,8 GB | 65 MB |
-| 8: RT + tekstury −2, stream 600 MB, card 6,5 GB | 10,1 | 91,8 ms | 297 ms | 2,2 | 768 | 7,8 GB | 56 MB |
+| 8: RT + tekstury −2, stream 600 MB, card 6,5 GB (jazda do Vice City, inna scena) | 10,1 | 91,8 ms | 297 ms | 2,2 | 768 | 7,8 GB | 56 MB |
 
 Wnioski:
 
 - **30 FPS w otwartym świecie nie jest osiągnięte.** Mediana 33,5 ms w przebiegu 7 pokazuje, że GPU i CPU dają radę przez większość czasu. Średnią do 16 FPS ściągają przycięcia od braku pamięci: wolny RAM spada do kilkudziesięciu MB, plik stronicowania doszedł do 8,9 GB.
 - Zmniejszanie tekstur i budżetu strumieniowania prawie nie zmniejsza pamięci (tekstury to ok. 1,6 GB). Większość zajmują stałe pule vodka: AliasPool 1,2 GB, kopie pamięci gry 0,8–1,0 GB, geometria 0,85 GB, ray tracing 0,5–0,8 GB. Do tego dochodzi ok. 17 GB commit procesu (emulowana pamięć konsoli).
-- `--card-budget 6500` pogarsza sprawę: vodka była cały czas nad limitem i ciągle przenosiła zasoby (9 496 przeniesień).
+- Przebiegu 8 nie da się porównać FPS z przebiegiem 7: gracz jechał do Vice City, cięższej sceny (poza tym FPS jak wcześniej). Pewne są tylko dane o pamięci: tekstury −2 i stream 600 MB nie zmniejszyły „VRAM”, a przy `--card-budget 6500` vodka była nad limitem w 900 z 900 pomiarów i ciągle przenosiła zasoby (9 496 przeniesień). Tego limitu nie ustawiać.
 - 1080p/30: nie mierzone w grze. Przy 720p nie ma zapasu pamięci, więc 1080p nie jest realne bez zmian w pamięci.
 
 ## Znane problemy i ryzyka
