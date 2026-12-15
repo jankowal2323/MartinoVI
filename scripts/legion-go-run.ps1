@@ -20,6 +20,10 @@ param(
     [ValidateSet('full', '1 level down', '2 levels down')] [string]$TextureDetail = '1 level down',
     [string]$Log,
     [int]$Seconds = 0,
+    # Replay the title's whole pipeline creation list at the menu (83k on
+    # 1.0.2.1). On a 16 GB handheld that runs at 2 workers for hours, so the
+    # profile compiles on first use instead (LARP_LAZY_PIPELINES=1).
+    [switch]$FullPipelineReplay,
     [string]$Exe = (Join-Path $PSScriptRoot '..\vodka.exe')
 )
 $ErrorActionPreference = 'Stop'
@@ -35,6 +39,7 @@ $env:LARP_DISPLAY_MODE = 'borderless'
 $env:LARP_TEXTURE_DETAIL = $TextureDetail
 $env:LARP_PERF_OVERLAY = 'simple'
 $env:LARP_FRAMETIME_LOG = $Log
+$env:LARP_LAZY_PIPELINES = if ($FullPipelineReplay) { '0' } else { '1' }
 # NVIDIA-only paths stay off on the handheld.
 $env:LARP_FRAME_GENERATION = 'off'
 $env:LARP_REFLEX = 'off'
@@ -50,7 +55,10 @@ if ($Fsr -eq 'off') {
 
 Write-Host "VODKA Legion Go: $Profile/30, FSR $Fsr ($Mode), textures $TextureDetail"
 Write-Host "frame log: $Log"
-$p = Start-Process -FilePath $Exe -ArgumentList @('run', "`"$Game`"", '--execute', '--console', 'series-s', '--', '-skipToIIS') -PassThru -NoNewWindow
+$console = [IO.Path]::ChangeExtension($Log, '.log')
+Write-Host "console log: $console"
+$p = Start-Process -FilePath $Exe -ArgumentList @('run', "`"$Game`"", '--execute', '--console', 'series-s', '--', '-skipToIIS') `
+    -PassThru -NoNewWindow -RedirectStandardOutput $console -RedirectStandardError "$console.err"
 if ($Seconds -gt 0) {
     if (-not $p.WaitForExit($Seconds * 1000)) { Stop-Process -Id $p.Id }
 } else {
