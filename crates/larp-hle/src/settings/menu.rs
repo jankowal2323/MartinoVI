@@ -165,17 +165,17 @@ pub(super) struct Menu {
 /// The options of settings page `page`, by index into the state's: not one given
 /// at the launch alone.
 fn on_page(s: &State, page: usize) -> Vec<usize> {
-    let amd = larp_gpu::host_is_amd();
     (0..s.opts.len())
         .filter(|&i| s.opts[i].def.page == PAGES[page] && !s.opts[i].def.at_launch() && !s.opts[i].def.ini_only())
-        .filter(|&i| !(amd && nvidia_only(s.opts[i].def.target)))
+        .filter(|&i| !nvidia_only(s.opts[i].def.target))
         .collect()
 }
 
 /// Options only an NVIDIA card can use (DLSS Ray Reconstruction and its
-/// sharpener, DLSS 5, Reflex, Frame Warp): left out of the menu on an AMD
-/// handheld. `settings.ini` keeps them.
-fn nvidia_only(target: larp_game::settings::Target) -> bool {
+/// sharpener, DLSS 5, Reflex, Frame Warp): MartinoVI is for handhelds and
+/// other integrated GPUs, so the menu leaves them out. `settings.ini`
+/// keeps them.
+pub(super) fn nvidia_only(target: larp_game::settings::Target) -> bool {
     use larp_game::settings::Target as T;
     matches!(
         target,
@@ -194,6 +194,12 @@ fn pick(index: usize) -> Pick {
 /// Hide Native when the active profile, output or backend cannot use it.
 /// Recheck on confirmation too, in case the backend changed while editing.
 fn hidden(def: &larp_game::settings::Setting, index: usize) -> bool {
+    let choice = pick(index).map(|i| def.choices[i].text);
+    // DLSS, as upscaler or frame generator: MartinoVI is for handhelds and
+    // other integrated GPUs, which have no NVIDIA card.
+    if matches!(def.target, Target::Upscaler | Target::FrameGenerator) && choice == Some("dlss") {
+        return true;
+    }
     matches!(def.target, Target::UpscalerScale)
         && pick(index).is_some_and(|i| def.choices[i].value == 1.0)
         && !larp_gpu::dlss::native_available()
@@ -1500,6 +1506,30 @@ mod tests {
     }
 
     #[test]
+    fn dlss_is_never_offered_and_nvidia_rows_are_left_out() {
+        let mut s = open_menu();
+        s.opts = crate::settings::options(&s.path, &s.file);
+        assert!(s.opts.iter().any(|o| nvidia_only(o.def.target)));
+        for def in larp_game::settings::SETTINGS {
+            if matches!(def.target, Target::Upscaler | Target::FrameGenerator) {
+                let n = def.choices.len() + 1;
+                let dlss = def.choices.iter().position(|c| c.text == "dlss").unwrap();
+                assert!(hidden(def, dlss + 1), "{}", def.key);
+                let mut at = 0;
+                for _ in 0..2 * n {
+                    at = step_choice(def, at, 1, n);
+                    assert_ne!(pick(at), Some(dlss), "{}", def.key);
+                }
+            }
+        }
+        for page in 0..PAGES.len() {
+            for i in on_page(&s, page) {
+                assert!(!nvidia_only(s.opts[i].def.target), "{}", s.opts[i].def.key);
+            }
+        }
+    }
+
+    #[test]
     fn rain_fix_changes_live_and_reset_restores_the_launcher_default() {
         let mut s = open_menu();
         s.path = std::env::temp_dir().join(format!("larp-rain-menu-{}.ini", std::process::id()));
@@ -1538,7 +1568,8 @@ mod tests {
         let scale = find(Target::NeuralRenderingScale);
         for index in [on, scale] {
             let opt = &s.opts[index];
-            assert!(on_page(&s, 0).contains(&index));
+            // NVIDIA-only: the menu leaves it out, settings.ini keeps it.
+            assert!(!on_page(&s, 0).contains(&index));
             assert!(wrap(opt.def.about, (COLUMNS - 2) as usize).len() <= ABOUT_ROWS);
             assert!(opt.def.label.chars().count() < usize::from(VALUE_AT - LABEL_AT));
             assert_eq!(opt.when(false), When::Now);

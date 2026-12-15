@@ -629,7 +629,6 @@ export const segmentedTitleControls: Record<string, SegmentedOption[]> = {
   upscaler: [
     { value: 'default', label: 'Auto' },
     { value: 'off', label: 'Game Default (TAAU)' },
-    { value: 'dlss', label: 'DLSS' },
     { value: 'fsr', label: 'FSR' },
     { value: 'xess', label: 'XeSS' },
   ],
@@ -651,7 +650,6 @@ export const segmentedTitleControls: Record<string, SegmentedOption[]> = {
   ],
   frame_generator: [
     { value: 'default', label: 'Auto' },
-    { value: 'dlss', label: 'DLSS' },
     { value: 'fsr', label: 'FSR' },
     { value: 'xess', label: 'XeSS' },
   ],

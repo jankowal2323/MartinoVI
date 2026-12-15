@@ -97,8 +97,11 @@ function compactGpuName(gpu: string | null | undefined): string {
     .trim()
 }
 
+// MartinoVI is for handhelds and other integrated GPUs (Ryzen Z1 Extreme,
+// Radeon 780M): the launcher takes every GPU down the FSR path and offers no
+// NVIDIA-only option (DLSS, Reflex, MFG-Unlocker, driver profile).
 function isNvidiaGpu(): boolean {
-  return vendor(state.hardware) === 'nvidia'
+  return false
 }
 
 // Keep workstation models and suffixes in sync with dlss/nr/runtime.rs.

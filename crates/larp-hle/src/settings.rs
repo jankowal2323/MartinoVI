@@ -1394,6 +1394,7 @@ mod tests {
         };
         let row = SETTINGS.iter()
             .filter(|s| s.page == larp_game::settings::Page::Picture && !s.at_launch() && !s.ini_only())
+            .filter(|s| !menu::nvidia_only(s.target))
             .position(|s| s.target == Target::PanelScale)
             .unwrap();
         press(TOGGLE);
@@ -1593,46 +1594,15 @@ mod tests {
     }
 
     #[test]
-    fn ray_reconstruction_changes_live_and_saves_from_picture_menu() {
+    fn ray_reconstruction_is_kept_from_the_file_but_not_offered_in_the_menu() {
+        // NVIDIA-only: the F10 menu leaves it out (MartinoVI is for handhelds),
+        // while a value in settings.ini still reaches the layer.
         let def = SETTINGS.iter().find(|setting| setting.target == Target::RayReconstruction).unwrap();
-        let path = std::env::temp_dir().join(format!("larp-rr-menu-{}.ini", std::process::id()));
-        let contents = "[picture]\nray_reconstruction = off\n";
-        let off = parse(def, "off").unwrap();
-        let on = parse(def, "on").unwrap();
-        *state() = Some(State {
-            path: path.clone(),
-            file: file::File::parse(contents),
-            opts: vec![Opt { def, wanted: off, running: off, queued: None, title: None, env: None }],
-            menu: menu::Menu::default(),
-            manager: None,
-            live: false,
-            applied: false,
-        });
-        ours(def.target, Some(0.0));
-
-        let press = |action| {
-            assert!(input(action, true));
-            input(0, false);
-        };
-        press(TOGGLE);
-        press(CONFIRM);
-        press(RIGHT);
-        press(CONFIRM);
+        assert!(menu::nvidia_only(def.target));
+        ours(def.target, parse(def, "on").unwrap().map(|i| def.choices[i].value));
         assert!(larp_gpu::rr::asked());
-        assert_eq!(state().as_ref().unwrap().opts[0].running, on);
-        assert!(std::fs::read_to_string(&path).unwrap().contains("ray_reconstruction = on"));
-
-        press(CONFIRM);
-        press(LEFT);
-        press(CONFIRM);
+        ours(def.target, parse(def, "off").unwrap().map(|i| def.choices[i].value));
         assert!(!larp_gpu::rr::asked());
-        assert_eq!(state().as_ref().unwrap().opts[0].running, off);
-        assert!(std::fs::read_to_string(&path).unwrap().contains("ray_reconstruction = off"));
-
-        press(TOGGLE);
-        *state() = None;
-        larp_gpu::rr::ask(None);
-        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

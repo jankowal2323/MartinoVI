@@ -2,7 +2,6 @@ import { segmentedTitleControls, titleSwitchOff } from './controls'
 import { flashSaved, setNotice, updateSyncPill } from './feedback'
 import { t } from './i18n'
 import { el, formatChoiceLabel, frameGenerationOptions, settingValue } from './render'
-import { vendor } from './runtimePlan'
 import { state } from './state'
 import { type LinuxOptions, type Values } from './types'
 import { views } from './views'
@@ -124,8 +123,8 @@ function saveTitleSetting(key: string, nextValue: string, label?: string, deboun
   else state.values[key] = nextValue
   state.pendingSettingWrites[key] = nextValue
 
-  // An unidentified GPU may still support DLSS. Preserve its multiplier on Auto.
-  if (key === 'frame_generator' && !state.config?.linux?.pins.frame_generation && (nextValue !== 'default' || vendor(state.hardware) !== 'unknown')) {
+  // Every GPU takes the FSR path (MartinoVI is for handhelds): no DLSS to keep a higher multiplier for.
+  if (key === 'frame_generator' && !state.config?.linux?.pins.frame_generation) {
     const fg = settingValue('frame_generation')
     if (frameGenerationOptions().some(opt => opt.value === fg && opt.disabled)) {
       state.values.frame_generation = '2x'

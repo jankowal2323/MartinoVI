@@ -85,7 +85,9 @@ test('Play and Settings wait for GPU detection before accepting Auto or reset, t
   }
 })
 
-test('NVIDIA, unknown and failed probes unlock Auto without rewriting high multipliers', async () => {
+// MartinoVI takes every GPU down the FSR path (handhelds and integrated GPUs):
+// Auto is FSR, whose frame generation stops at 2x, whatever the probe says.
+test('NVIDIA, unknown and failed probes also give Auto the FSR limit', async () => {
   for (const gpu of [nvidia, { gpu: null }, undefined]) {
     const app = detecting('Play', { frame_generator: 'xess', frame_generation: '4x' })
     if (gpu) {
@@ -99,8 +101,8 @@ test('NVIDIA, unknown and failed probes unlock Auto without rewriting high multi
     assert.match(app.html, /<select [^>]*data-setting="frame_generator">/)
     assert.equal(app.flashes.length, 0)
     app.saveTitleSetting('frame_generator', 'default')
-    assert.deepEqual(app.batch, { frame_generator: 'default' })
-    assert.equal(app.settingValue('frame_generation'), '4x')
+    assert.deepEqual(app.batch, { frame_generation: '2x', frame_generator: 'default' })
+    assert.equal(app.settingValue('frame_generation'), '2x')
   }
 })
 
@@ -156,15 +158,15 @@ test('Auto on AMD, explicit FSR and XeSS off Intel clamp high multipliers', () =
   }
 })
 
-test('Auto preserves the multiplier on NVIDIA and unknown GPUs, and valid choices stay untouched', () => {
-  for (const [gpu, generator, amount] of [
-    [nvidia, 'default', '4x'], [undefined, 'default', '4x'], [{ gpu: 'Unknown' }, 'default', '4x'],
-    [intel, 'xess', '4x'], [amd, 'default', '2x'], [amd, 'default', 'off'],
+test('Auto clamps to the FSR limit on every GPU, and valid choices stay untouched', () => {
+  for (const [gpu, generator, amount, kept] of [
+    [nvidia, 'default', '4x', '2x'], [undefined, 'default', '4x', '2x'], [{ gpu: 'Unknown' }, 'default', '4x', '2x'],
+    [intel, 'xess', '4x', '4x'], [amd, 'default', '2x', '2x'], [amd, 'default', 'off', 'off'],
   ]) {
     const app = launcher(gpu, { frame_generator: 'dlss', frame_generation: amount })
     app.saveTitleSetting('frame_generator', generator)
-    assert.equal(app.settingValue('frame_generation'), amount)
-    assert.deepEqual(app.batch, { frame_generator: generator })
+    assert.equal(app.settingValue('frame_generation'), kept)
+    assert.deepEqual(app.batch, kept === amount ? { frame_generator: generator } : { frame_generation: kept, frame_generator: generator })
   }
 })
 
@@ -282,64 +284,13 @@ test('Neural Rendering is opt-in on eligible native RTX GPUs with an upscaler an
   assert.equal(app.settingValue('neural_rendering'), 'on')
 })
 
-test('Frame Warp works with DLSS or Auto Frame Generation on NVIDIA regardless of upscaler brand', () => {
-  for (const upscaler of ['default', 'dlss', 'fsr', 'xess']) {
-    for (const frame_generator of ['dlss', 'default']) {
-      for (const frame_generation of ['2x', '3x', '4x']) {
-        const app = launcher(nvidia, { upscaler, frame_generator, frame_generation, frame_warp: 'off' })
-        app.config = { launch: {} }
-        const dim = app.getFieldDimState('frame_warp')
-        assert.equal(dim.disabled, false, [upscaler, frame_generator, frame_generation].join(' '))
-        assert.equal(dim.offHint, undefined)
-        assert.equal(app.getFieldDimState('frame_warp_reach').disabled, true)
-        app.saveTitleSetting('frame_warp', 'on')
-        assert.deepEqual(app.batch, { frame_warp: 'on' })
-        assert.equal(app.getFieldDimState('frame_warp_reach').disabled, false)
-      }
-    }
-  }
-})
-
-test('FSR and XeSS block Frame Warp only while generating frames and allow clearing a saved conflict', () => {
-  for (const frame_generator of ['fsr', 'xess']) {
-    const saved = launcher(nvidia, { upscaler: 'dlss', frame_generator, frame_generation: '2x', frame_warp: 'on' })
-    saved.config = { launch: {} }
-    assert.equal(saved.getFieldDimState('frame_warp').disabled, false, frame_generator)
-    assert.equal(saved.getFieldDimState('frame_warp_reach').disabled, true, frame_generator)
-    saved.saveTitleSetting('frame_warp', titleSwitchOff.frame_warp)
-    assert.deepEqual(saved.batch, { frame_warp: 'off' })
-    const blocked = saved.getFieldDimState('frame_warp')
-    assert.equal(blocked.disabled, true, frame_generator)
-    assert.equal(blocked.offHint, 'Frame Warp with Frame Generation requires DLSS Frame Generation.')
-
-    for (const off of ['off', 'default']) {
-      saved.saveTitleSetting('frame_generation', off)
-      assert.equal(saved.getFieldDimState('frame_warp').disabled, false, frame_generator)
-    }
-  }
-})
-
-test('Frame Warp reports GPU and upscaler requirements before generator conflicts', () => {
-  for (const [gpu, upscaler, hint] of [
-    [amd, 'fsr', friendlyDescriptions.frame_warp],
-    [intel, 'off', friendlyDescriptions.frame_warp],
-    [nvidia, 'off', 'Choose DLSS, FSR or XeSS to adjust this.'],
-  ]) {
-    const app = launcher(gpu, { upscaler, frame_generator: 'fsr', frame_generation: '2x' })
-    app.config = { launch: {} }
-    const dim = app.getFieldDimState('frame_warp')
-    assert.equal(dim.disabled, true)
-    assert.equal(dim.offHint, hint)
-  }
-})
-
-test('Frame Warp is an NVIDIA switch that can always be turned off', () => {
+test('Frame Warp (NVIDIA) is unavailable on every GPU and a saved choice can always be turned off', () => {
   assert.equal(titleSwitchOff.frame_warp, 'off')
   for (const gpu of [nvidia, amd, intel, undefined]) {
     for (const upscaler of ['default', 'dlss', 'fsr', 'xess', 'off']) {
       const app = launcher(gpu, { upscaler })
       app.config = { launch: {} }
-      const unavailable = gpu !== nvidia || upscaler === 'off'
+      const unavailable = true
       assert.equal(app.getFieldDimState('frame_warp').disabled, unavailable)
       assert.equal(app.getFieldDimState('frame_warp_reach').disabled, true)
       app.saveTitleSetting('frame_warp', 'on')
