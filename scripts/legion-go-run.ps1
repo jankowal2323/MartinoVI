@@ -48,7 +48,9 @@ if ($Fsr -eq 'off') {
     $env:LARP_UPSCALER = 'off'
 } else {
     $env:LARP_UPSCALER = 'fsr'
-    $env:LARP_UPSCALER_SCALE = $Mode
+    # The variable takes the render scale as a number (0.33 to 1.0).
+    $scale = @{ 'native' = '1.0'; 'ultra quality' = '0.77'; 'quality' = '0.6667'; 'balanced' = '0.58'; 'performance' = '0.5'; 'ultra performance' = '0.334' }
+    $env:LARP_UPSCALER_SCALE = $scale[$Mode]
     $env:LARP_FSR_PATH = $FsrPath
     $env:LARP_FSR_VERSION = $Fsr
 }
