@@ -77,8 +77,14 @@ impl Opt {
             When::Now | When::Reset if !live && self.def.target.in_block() => {
                 When::Start("no hook of the condition of the settings manager's update")
             }
-            When::Reset if matches!(self.def.target, Target::Upscaler | Target::UpscalerScale | Target::FsrVersion) && !larp_gpu::dlss::live() => {
+            When::Reset if matches!(self.def.target, Target::Upscaler | Target::UpscalerScale) && !larp_gpu::dlss::live() => {
                 When::Start("none of DLSS, FSR and XeSS is there, or no hook of the title's frame reset")
+            }
+            // The frame reset makes the title's targets and alias pool again
+            // while the old are held: on a GPU that shares the system's memory
+            // that ran out of memory in the open world (Legion Go, 12.7 GB).
+            When::Reset if matches!(self.def.target, Target::Upscaler | Target::UpscalerScale) && larp_gpu::host_is_integrated() => {
+                When::Start("a change while the title runs rebuilds its targets, and on a GPU that shares the system's memory that can run out of memory")
             }
             w => w,
         }

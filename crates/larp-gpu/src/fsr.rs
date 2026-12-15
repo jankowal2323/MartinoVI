@@ -248,13 +248,11 @@ static ASKED_VERSION: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU3
 static OFFERED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// Asks for an FSR version (`larp_hle`'s `fsr_version`): `None` or 0 for
-/// the runtime's choice, else 2, 3.1 or 4.
+/// the runtime's choice, else 2, 3.1 or 4. Taken when the title makes its
+/// upscaler context, at start: the setting applies at the next start.
 pub fn ask_version(version: Option<f64>) {
     let tenths = version.filter(|v| *v > 0.0).map_or(0, |v| (v * 10.0).round() as u32);
-    if ASKED_VERSION.swap(tenths, Relaxed) != tenths {
-        // The provider is chosen as the context is made: have the title make it anew.
-        crate::dlss::ask_reset();
-    }
+    ASKED_VERSION.store(tenths, Relaxed);
 }
 
 fn asked_version() -> Option<String> {

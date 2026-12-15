@@ -498,7 +498,10 @@ pub const SETTINGS: &[Setting] = &[
         about: "FSR 4 looks best but costs about 5 ms a frame at 720p on a Ryzen Z1 Extreme (Radeon 780M) (needs the FSR 4 library in the FSR folder). FSR 3.1 is the fast default for handhelds. FSR 2 is the cheapest.",
         target: Target::FsrVersion,
         choices: &[c("auto", 0.0), c("4", 4.0), c("3.1", 3.1), c("2", 2.0)],
-        when: When::Reset,
+        // Not by the frame reset: that makes the title's targets and alias
+        // pool again while the old ones are still held, which on a 12-16 GB
+        // APU ran out of memory in the open world (run C on a Legion Go).
+        when: When::Start("FSR is chosen once, when the title makes its upscaler at start; a change while it runs would rebuild the title's targets and can run out of memory on a handheld"),
         env: Some("LARP_FSR_VERSION"),
     },
     Setting {

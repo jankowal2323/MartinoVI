@@ -289,16 +289,6 @@ fn taken() -> u64 {
     }
 }
 
-/// Asks the title for a frame reset now, when its reset is hooked: a
-/// change that only a new upscaler context takes (`crate::fsr::ask_version`).
-pub fn ask_reset() {
-    let request = RESET_REQUEST.load(Relaxed);
-    if request != 0 && TAKEN.load(Relaxed) != NOT_TAKEN {
-        // SAFETY: as in `render_frame_begins`: the title's own request byte.
-        unsafe { (request as *mut u8).write_volatile(1) };
-    }
-}
-
 /// The title's render thread begins a frame: while what is asked is not
 /// what the title was answered with, its request for the frame reset is
 /// raised, here and on this thread so that the frame's end finds it at its

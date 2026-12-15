@@ -2087,11 +2087,22 @@ fn prefer_discrete<T>(usable: impl IntoIterator<Item = (T, bool)>) -> Option<T> 
     let mut uma = None;
     for (candidate, integrated) in usable {
         if !integrated {
+            HOST_INTEGRATED.store(false, std::sync::atomic::Ordering::Relaxed);
             return Some(candidate);
         }
         uma.get_or_insert(candidate);
     }
+    HOST_INTEGRATED.store(uma.is_some(), std::sync::atomic::Ordering::Relaxed);
     uma
+}
+
+/// The chosen host GPU shares the system's memory (UMA, an APU such as a
+/// handheld's): no room for a second copy of the title's targets.
+static HOST_INTEGRATED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// See [`HOST_INTEGRATED`].
+pub fn host_is_integrated() -> bool {
+    HOST_INTEGRATED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 #[test]

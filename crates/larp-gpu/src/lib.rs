@@ -63,6 +63,13 @@ pub(crate) mod mip_bias;
 pub mod ffx;
 pub mod fsr;
 
+/// Whether the host GPU shares the system's memory (an APU, a handheld's):
+/// the settings menu then leaves changes that rebuild the title's targets
+/// for the next start.
+pub fn host_is_integrated() -> bool {
+    host::host_is_integrated()
+}
+
 /// Whether the host GPU is AMD's (the translator's vendor check): the
 /// settings menu leaves NVIDIA-only options out then.
 pub fn host_is_amd() -> bool {
