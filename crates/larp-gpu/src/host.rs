@@ -16784,6 +16784,7 @@ fn leave_dxgi_fullscreen(swap_chain: &IDXGISwapChain3) {
 /// why only there.
 pub(crate) fn presented(result: windows::core::HRESULT) {
     crate::overlay::perf::presented();
+    crate::frametime_log::presented();
     if result.0 == 0 {
         return;
     }

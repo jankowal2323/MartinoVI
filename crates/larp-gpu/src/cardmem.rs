@@ -508,7 +508,7 @@ const SUMMARY_FRAMES: u64 = 900;
 // Sample only for the periodic summary. Missing counters must not look like
 // zero headroom when a query is unsupported.
 #[cfg(windows)]
-fn host_memory_mb() -> [Option<u64>; 4] {
+pub(crate) fn host_memory_mb() -> [Option<u64>; 4] {
     use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
     use windows_sys::Win32::System::Threading::GetCurrentProcess;
