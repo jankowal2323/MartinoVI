@@ -54,21 +54,52 @@ Na zimnym GPU (pierwszy przebieg) oficjalny FSR 3.1.6 kosztował 3,42 ms przy 72
 
 ## Zmiany w kodzie (gałąź `legion-go`)
 
-- `LARP_FSR_VERSION` = `auto` | `4` | `3.1` | `2`: wybór dostawcy FSR (`ffxOverrideVersion`) zamiast zawsze najnowszego. Wersja niedostępna na urządzeniu → ostrzeżenie w logu i wybór runtime'u (bez cichej zmiany na coś innego niż „auto”). Testy: `crates/larp-gpu/src/ffx.rs` (`pick_version_tests`).
+- `LARP_FSR_VERSION` = `auto` | `4` | `3.1` | `2`: wybór dostawcy FSR (`ffxOverrideVersion`) zamiast zawsze najnowszego. Wersja niedostępna na urządzeniu daje ostrzeżenie w logu i wybór runtime'u. Testy: `crates/larp-gpu/src/ffx.rs` (`pick_version_tests`).
+- `LARP_FRAMETIME_LOG=<plik.csv>`: jedna linia na klatkę (czas, interwał), raz na sekundę pamięć karty i systemu. `scripts/frametime_stats.py` liczy z niej średni FPS, 1%/0,1% low, percentyle i przycięcia.
+- `prepare-shaders --prepare-mode played`: kompiluje poza grą dokładnie te pipeline'y, które gra rysowała we wcześniejszych sesjach (plus wszystkie compute), tą samą ścieżką co start gry, i zapisuje je do cache, z którego gra je wczytuje. Tryby `balanced`/`full` rozgrzewały tylko cache sterownika, z którego gra na 780M nie korzystała.
+- `LARP_PIPELINE_MEMORY_GATE=commit`: liczba wątków kompilacji zależy tylko od zapasu commit (RAM + plik stronicowania), jak w larp-amd, a nie od wolnego fizycznego RAM.
+- `scripts/legion-go-run.ps1`: profil 720p/30 i 1080p/30, FSR do wyboru, kompilacja na żądanie, 8 wątków kompilacji, przełączniki `-NoRayTracing`, `-Dred`, `-CardBudget`, `-StreamBudget`.
 
-## Ustawienia zalecane (wstępne, *nie zmierzone w grze*)
+## Ustawienia zalecane (na podstawie pomiarów)
 
-- Profil konsoli: `series-s`. Gra sama ogranicza budżety strumieniowania do poziomu Series S.
-- Limit klatek: `frame_rate = 30` (ustawienie gry, steruje jej zegarem i interwałem klatki).
-- Upscaler: `fsr`, `LARP_FSR_VERSION=3.1`, wyjście 1280×720, tryb Quality (render 853×480) jako punkt startowy.
-- NVIDIA DLSS / Streamline / MFG-Unlocker / Reflex: nie instalować na Legion Go.
+- Profil konsoli `series-s`, limit 30 FPS, wyjście 1280×720, FSR 3.1 Quality (render 848×480).
+- `LARP_LAZY_PIPELINES=1`, `LARP_PIPELINE_MEMORY_GATE=commit`, `LARP_PIPELINE_WORKERS=8` (ustawia je skrypt).
+- Po każdej dłuższej sesji: `vodka.exe prepare-shaders --prepare-mode played` (1–2 min), żeby nowe miejsca nie kompilowały się w grze.
+- Ray tracing **włączony**: bez niego oświetlenie i cutscenki są czarne.
+- **Nie** ustawiać `--card-budget` poniżej budżetu systemu (patrz przebieg 8).
+- Na czas gry zamknąć inne programy (Spotify, animowana tapeta, przeglądarka). Każde kilkaset MB RAM ma znaczenie.
+- NVIDIA DLSS / Streamline / MFG-Unlocker / Reflex: nie instalować.
 
-## Pomiary w grze — *nie zmierzone*
+## Pomiary w grze (Legion Go, 720p/30, FSR 3.1 Quality, zasilacz podłączony)
 
-Do zrobienia: średni FPS, 1% low, frametime, VRAM/RAM dla 720p/30 i 1080p/30, przed i po zmianach.
+Czas startu gry (pipeline'y przy starcie):
+
+| Wariant | Start |
+|---|---|
+| pełne odtwarzanie listy (83 489 pipeline'ów) | ponad 2 h, 1 wątek, ok. 50/min |
+| kompilacja na żądanie, bez pre-cache `played` | 5 002 pipeline'ów, 1 wątek, ok. 21/min |
+| na żądanie + `played` + bramka commit | **14 s** (2 746 wczytanych z dysku, 5 skompilowanych) |
+
+Otwarty świat (statystyki od 60. s; RAM systemu 12,7 GB, budżet D3D12 na UMA 8,3–8,7 GB):
+
+| Przebieg | Średni FPS | Mediana klatki | p99 | 1% low | Przycięcia >100 ms | „VRAM” (mediana) | Min. wolny RAM |
+|---|---|---|---|---|---|---|---|
+| 6: RT wyłączony | 15,1 | 59,8 ms | 205 ms | 1,5 | 284 | 7,6 GB | — |
+| 7: RT włączony | 16,0 | 33,5 ms | 187 ms | 1,7 | 315 | 7,8 GB | 65 MB |
+| 8: RT + tekstury −2, stream 600 MB, card 6,5 GB | 10,1 | 91,8 ms | 297 ms | 2,2 | 768 | 7,8 GB | 56 MB |
+
+Wnioski:
+
+- **30 FPS w otwartym świecie nie jest osiągnięte.** Mediana 33,5 ms w przebiegu 7 pokazuje, że GPU i CPU dają radę przez większość czasu. Średnią do 16 FPS ściągają przycięcia od braku pamięci: wolny RAM spada do kilkudziesięciu MB, plik stronicowania doszedł do 8,9 GB.
+- Zmniejszanie tekstur i budżetu strumieniowania prawie nie zmniejsza pamięci (tekstury to ok. 1,6 GB). Większość zajmują stałe pule vodka: AliasPool 1,2 GB, kopie pamięci gry 0,8–1,0 GB, geometria 0,85 GB, ray tracing 0,5–0,8 GB. Do tego dochodzi ok. 17 GB commit procesu (emulowana pamięć konsoli).
+- `--card-budget 6500` pogarsza sprawę: vodka była cały czas nad limitem i ciągle przenosiła zasoby (9 496 przeniesień).
+- 1080p/30: nie mierzone w grze. Przy 720p nie ma zapasu pamięci, więc 1080p nie jest realne bez zmian w pamięci.
 
 ## Znane problemy i ryzyka
 
-- 3 GB UMA to mało dla profilu Series S (budżet VRAM konsoli to ok. 7 GB łącznie z CPU). Prawdopodobnie trzeba będzie podnieść UMA w BIOS/Legion Space albo mocno ograniczyć tekstury. *Do sprawdzenia.*
-- Pod stałym obciążeniem GPU traci ok. 35% zegara. Wyniki z krótkich testów są zawyżone.
-- README VODKA: GPU bez wsparcia shaderów szkła samochodowego (iGPU 780M nie jest na liście RX 7000) pomija je, więc szyby mogą być ciemne lub migać.
+- **Pamięć to główna blokada.** Na APU GPU i CPU dzielą jeden RAM, a vodka trzyma osobne kopie pamięci gry dla GPU (pula Copies, sterta gry). Realna poprawa wymaga, żeby GPU czytało pamięć gry bezpośrednio (D3D12 na UMA na to pozwala). To duża zmiana w warstwie GPU.
+- Rezerwacja „3 GB VRAM” w BIOS nie ogranicza D3D12: budżet na UMA wynosi ok. 8,7 GB i obejmuje współdzielony RAM. Zwiększenie rezerwacji odebrałoby RAM Windowsowi.
+- Raz (przebieg 5) GPU zawiesiło się (`DEVICE_HUNG`) ok. 23 s po wejściu do świata z RT. W przebiegu 7 (RT + DRED) się nie powtórzyło. Przyczyna nieznana.
+- Samochody bywają całe czarne: vodka pomija na tym iGPU shader szyb samochodowych (`LARP_AMD_GLASS_PREPASS`), bo na części kart AMD zawiesza kompilację.
+- Pod stałym obciążeniem GPU traci ok. 35% zegara.
+- Cache sterownika AMD (`DxcCache`) urósł do 12 GB po pre-cache `full`. Trybu `full` nie używać.
