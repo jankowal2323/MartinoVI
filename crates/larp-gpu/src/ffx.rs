@@ -26,6 +26,7 @@ pub const PARAMETER: u32 = 6;
 /// Description types (`ffx_api.h`, `ffx_api_dx12.h`, `ffx_upscale.h`,
 /// `ffx_framegeneration.h`).
 pub const QUERY_GET_VERSIONS: u64 = 4;
+pub const OVERRIDE_VERSION: u64 = 5;
 pub const QUERY_GET_PROVIDER_VERSION: u64 = 6;
 pub const CREATE_BACKEND_DX12: u64 = 0x0000_0002;
 pub const CREATE_UPSCALE: u64 = 0x0001_0000;
@@ -225,6 +226,67 @@ impl Header {
 pub struct BackendDx12 {
     pub header: Header,
     pub device: *mut c_void,
+}
+
+/// `ffxOverrideVersion`: chained to an effect's creation, the provider
+/// (one of the ids [`versions`] lists) to make it with in place of the
+/// newest the device has.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct OverrideVersion {
+    pub header: Header,
+    pub version_id: u64,
+}
+
+/// The provider `LARP_FSR_VERSION` asks for, among `offered` (newest first,
+/// as [`versions`] lists them): `auto` or unset, none (the newest); `4`,
+/// `3`, `3.1`, `2`... the newest whose name starts with it. Err: asked for a
+/// version not offered, with what is.
+pub fn pick_version(asked: Option<&str>, offered: &[(u64, String)]) -> Result<Option<(u64, String)>, String> {
+    let asked = asked.map(str::trim).filter(|a| !a.is_empty() && !a.eq_ignore_ascii_case("auto"));
+    let Some(asked) = asked else { return Ok(None) };
+    let asked = asked.trim_start_matches(['v', 'V']);
+    let prefix = format!("{asked}.");
+    offered
+        .iter()
+        .find(|(_, name)| name == asked || name.starts_with(&prefix))
+        .cloned()
+        .map(Some)
+        .ok_or_else(|| {
+            let names: Vec<&str> = offered.iter().map(|v| v.1.as_str()).collect();
+            format!("LARP_FSR_VERSION={asked} is not offered on this device (offered: {})", names.join(", "))
+        })
+}
+
+#[cfg(test)]
+mod pick_version_tests {
+    use super::pick_version;
+
+    fn offered() -> Vec<(u64, String)> {
+        vec![(40, "4.0.2".into()), (31, "3.1.5".into()), (23, "2.3.4".into())]
+    }
+
+    #[test]
+    fn auto_and_unset_keep_the_runtime_choice() {
+        assert_eq!(pick_version(None, &offered()), Ok(None));
+        assert_eq!(pick_version(Some(" auto "), &offered()), Ok(None));
+        assert_eq!(pick_version(Some(""), &offered()), Ok(None));
+    }
+
+    #[test]
+    fn a_prefix_picks_the_newest_matching_provider() {
+        assert_eq!(pick_version(Some("3.1"), &offered()), Ok(Some((31, "3.1.5".into()))));
+        assert_eq!(pick_version(Some("3"), &offered()), Ok(Some((31, "3.1.5".into()))));
+        assert_eq!(pick_version(Some("v4"), &offered()), Ok(Some((40, "4.0.2".into()))));
+        assert_eq!(pick_version(Some("2.3.4"), &offered()), Ok(Some((23, "2.3.4".into()))));
+    }
+
+    #[test]
+    fn a_missing_version_is_an_error_not_a_silent_fallback() {
+        assert!(pick_version(Some("4"), &offered()[1..]).unwrap_err().contains("3.1.5, 2.3.4"));
+        // "3" must not match "31.0" style names by accident.
+        assert!(pick_version(Some("3"), &[(1, "31.0.0".into())]).is_err());
+    }
 }
 
 /// `ffxQueryDescGetVersions`.

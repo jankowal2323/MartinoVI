@@ -258,8 +258,33 @@ pub(crate) fn create(desc: *const u8) -> (Context, u32) {
     let Some(mut backend) = ffx::backend() else { return refused("no host device", ffx::ERROR) };
     let version = title_version(desc);
     let mut version_desc = UpscaleVersion { header: Header::new(ffx::CREATE_UPSCALE_VERSION), version: version.unwrap_or(0) };
-    if version.is_some() {
+    // The provider the player chose (`LARP_FSR_VERSION`: auto, 4, 3.1, 2),
+    // chained last. A version the runtime does not offer on this device
+    // (FSR 4 on a card without it, or without the FSR 4 library in
+    // `LARP_FSR_PATH`) falls back to the runtime's own choice, said once.
+    let mut override_desc = ffx::OverrideVersion { header: Header::new(ffx::OVERRIDE_VERSION), version_id: 0 };
+    let asked = std::env::var("LARP_FSR_VERSION").ok();
+    let picked = match ffx::pick_version(asked.as_deref(), &ffx::versions(ffx::CREATE_UPSCALE)) {
+        Ok(picked) => picked,
+        Err(why) => {
+            static SAID: AtomicBool = AtomicBool::new(false);
+            if !SAID.swap(true, Relaxed) {
+                tracing::warn!("FSR: {why}; the runtime picks the newest it offers");
+            }
+            None
+        }
+    };
+    let tail: *mut Header = if version.is_some() {
         backend.header.next = &mut version_desc.header;
+        &mut version_desc.header
+    } else {
+        &mut backend.header
+    };
+    if let Some((id, name)) = &picked {
+        override_desc.version_id = *id;
+        // SAFETY: the last description of the chain, alive for the call.
+        unsafe { (*tail).next = &mut override_desc.header };
+        tracing::info!(version = name.as_str(), "FSR: provider chosen by LARP_FSR_VERSION");
     }
     let mut create = CreateUpscale {
         header: Header { kind: ffx::CREATE_UPSCALE, next: &mut backend.header },
