@@ -62,6 +62,12 @@ pub mod rr;
 pub(crate) mod mip_bias;
 pub mod ffx;
 pub mod fsr;
+
+/// Whether the host GPU is AMD's (the translator's vendor check): the
+/// settings menu leaves NVIDIA-only options out then.
+pub fn host_is_amd() -> bool {
+    larp_shader::emit::host_is_amd()
+}
 pub mod xess;
 pub mod xefg;
 mod fsrfg;

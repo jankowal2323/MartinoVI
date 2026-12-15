@@ -294,6 +294,16 @@ fn taken() -> u64 {
 /// raised, here and on this thread so that the frame's end finds it at its
 /// first test (module comment), and at every frame until the reset has
 /// taken it.
+/// Asks the title for a frame reset now, when its reset is hooked: a
+/// change that only a new upscaler context takes (`crate::fsr::ask_version`).
+pub fn ask_reset() {
+    let request = RESET_REQUEST.load(Relaxed);
+    if request != 0 && TAKEN.load(Relaxed) != NOT_TAKEN {
+        // SAFETY: as in `render_frame_begins`: the title's own request byte.
+        unsafe { (request as *mut u8).write_volatile(1) };
+    }
+}
+
 pub fn render_frame_begins() {
     let request = RESET_REQUEST.load(Relaxed);
     let taken = TAKEN.load(Relaxed);

@@ -36,6 +36,29 @@ export const CORE_TOKEN_KEYS = ['bg', 'surface', 'fg', 'accent'] as const
 
 export const PALETTE_PRESETS: PalettePreset[] = [
   {
+    id: 'violet',
+    backendPreset: 'violet',
+    name: 'Violet',
+    tagline: 'Dark violet for handhelds (MartinoVI)',
+    scheme: 'dark',
+    tokens: {
+      bg: '#0d0b12',
+      'bg-elevated': '#15111d',
+      surface: '#1d1828',
+      'surface-hover': '#272135',
+      border: '#2c253a',
+      'border-strong': '#473c60',
+      fg: '#f4f1fa',
+      'fg-muted': '#a79dba',
+      'fg-subtle': '#726889',
+      accent: '#a855f7',
+      'accent-fg': '#12061f',
+      ok: '#4ade80',
+      warn: '#fbbf24',
+      danger: '#f87171',
+    },
+  },
+  {
     id: 'ember',
     backendPreset: 'ember',
     name: 'Ember',
@@ -205,7 +228,7 @@ export function detectActivePreset(theme: Theme): PresetId {
   const found = PALETTE_PRESETS.find(
     preset => preset.id !== 'ink' && preset.backendPreset === theme.preset,
   )
-  return found ? found.id : 'ember'
+  return found ? found.id : 'violet'
 }
 
 export function hasCustomTokenOverrides(theme: Theme): boolean {

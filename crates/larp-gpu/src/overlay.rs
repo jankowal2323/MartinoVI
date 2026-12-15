@@ -233,8 +233,8 @@ impl Look {
 
 /// Theme palette for all in-game overlays (F9 performance HUD, F10 settings
 /// menu, and pipeline compilation banner). Mirrors the MartinoVI launcher's CSS
-/// design tokens (`launcher/src/theme.css`), defaulting to **Ember** (dark
-/// volcanic charcoal & orange) and overridable via `LARP_OVERLAY_THEME`.
+/// design tokens (`launcher/src/theme.css`), defaulting to **Violet** (dark
+/// violet) and overridable via `LARP_OVERLAY_THEME`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct OverlayPalette {
     bg: [u8; 3],
@@ -268,6 +268,23 @@ fn parse_hex_rgb(value: &str) -> Option<[u8; 3]> {
 }
 
 impl OverlayPalette {
+    /// MartinoVI's default: dark violet (`launcher/src/theme.css`).
+    const VIOLET: Self = Self {
+        bg: [0x0d, 0x0b, 0x12],
+        bg_elevated: [0x15, 0x11, 0x1d],
+        surface: [0x1d, 0x18, 0x28],
+        surface_hover: [0x27, 0x21, 0x35],
+        border: [0x2c, 0x25, 0x3a],
+        border_strong: [0x47, 0x3c, 0x60],
+        fg: [0xf4, 0xf1, 0xfa],
+        fg_muted: [0xa7, 0x9d, 0xba],
+        fg_subtle: [0x72, 0x68, 0x89],
+        accent: [0xa8, 0x55, 0xf7],
+        ok: [0x4a, 0xde, 0x80],
+        warn: [0xfb, 0xbf, 0x24],
+        danger: [0xf8, 0x71, 0x71],
+    };
+
     const EMBER: Self = Self {
         bg: [0x0c, 0x0b, 0x0a],
         bg_elevated: [0x14, 0x12, 0x10],
@@ -366,6 +383,7 @@ impl OverlayPalette {
 
     fn from_preset(name: &str) -> Option<Self> {
         match name.trim().to_ascii_lowercase().as_str() {
+            "violet" => Some(Self::VIOLET),
             "ember" => Some(Self::EMBER),
             "obsidian" => Some(Self::OBSIDIAN),
             "paper" => Some(Self::PAPER),
@@ -377,7 +395,7 @@ impl OverlayPalette {
     }
 
     fn parse(spec: &str) -> Self {
-        let mut p = Self::EMBER;
+        let mut p = Self::VIOLET;
         for part in spec.split(';').map(str::trim).filter(|s| !s.is_empty()) {
             if let Some((key, val)) = part.split_once('=') {
                 if key.eq_ignore_ascii_case("preset") {
@@ -426,7 +444,7 @@ fn palette() -> &'static OverlayPalette {
             .ok()
             .filter(|s| !s.trim().is_empty())
             .map(|s| OverlayPalette::parse(&s))
-            .unwrap_or(OverlayPalette::EMBER)
+            .unwrap_or(OverlayPalette::VIOLET)
     })
 }
 

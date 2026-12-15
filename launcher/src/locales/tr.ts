@@ -1356,5 +1356,19 @@ export default {
   "You're up to date": "En son sürümü kullanıyorsunuz",
   "Your settings, saves and shader cache are kept.": "Ayarlarınız, oyun kayıtlarınız ve shader önbelleği korunur.",
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} 2× kare oluşturma",
-  "{0} · {1} video memory": "{0} · Ekran kartı belleği: {1}"
+  "{0} · {1} video memory": "{0} · Ekran kartı belleği: {1}",
+  "Violet": "Mor",
+  "FSR 4 looks best but costs about 5 ms a frame at 720p on a Ryzen Z1 Extreme. FSR 3.1 is the fast choice for handhelds. FSR 4 needs a fsr4 folder beside martinovi.exe. Also in the F10 menu.": "FSR 4 en iyi görüntüyü verir ancak Ryzen Z1 Extreme üzerinde 720p’de kare başına yaklaşık 5 ms sürer. FSR 3.1 el konsolları için hızlı seçimdir. FSR 4 için martinovi.exe yanında fsr4 klasörü gerekir. F10 menüsünde de var.",
+  "FSR 4": "FSR 4",
+  "FSR 3.1": "FSR 3.1",
+  "FSR 2": "FSR 2",
+  "Handheld 720p/30": "El konsolu 720p/30",
+  "Handheld 1080p/30": "El konsolu 1080p/30",
+  "Battery saver 720p/30": "Pil tasarrufu 720p/30",
+  "30 FPS": "30 FPS",
+  "FSR 3.1 {0}, no frame generation": "FSR 3.1 {0}, kare üretimi yok",
+  "FSR 3.1 Quality, no frame generation": "FSR 3.1 Kalite, kare üretimi yok",
+  "Dark violet for handhelds (MartinoVI)": "El konsolları için koyu mor (MartinoVI)",
+  "Only when Upscaler is set to FSR.": "Yalnızca ölçekleyici FSR olduğunda.",
+  "FSR version": "FSR sürümü"
 } satisfies Record<string, string>

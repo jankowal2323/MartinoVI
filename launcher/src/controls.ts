@@ -504,6 +504,7 @@ export const worldFields: string[] = ['texture_detail', 'draw_scale', 'crowd_den
 export const upscalingTabFields: string[] = [
   'upscaler',
   'upscaler_mode',
+  'fsr_version',
   'ray_reconstruction',
   'neural_rendering',
   'neural_rendering_scale',
@@ -553,6 +554,7 @@ export const friendlyDescriptions: Record<string, string> = {
   frame_rate: '',
   upscaler: '',
   upscaler_mode: '',
+  fsr_version: 'FSR 4 looks best but costs about 5 ms a frame at 720p on a Ryzen Z1 Extreme. FSR 3.1 is the fast choice for handhelds. FSR 4 needs a fsr4 folder beside martinovi.exe. Also in the F10 menu.',
   ray_reconstruction: 'Uses DLSS to reduce noise in reflections and lighting.',
   neural_rendering: 'Experimental DLSS 5 lighting and detail, off by default. Requires native Windows, a current driver and an active upscaler. Get Runtimes under System. RTX 50 uses NVIDIA-signed dlss/nvngx_dlssnr.dll. RTX 20/30/40 uses unsigned openNR dlss-nr-compat/nvngx_dlssnr.dll, verified by SHA-256. Reduces FPS and uses more VRAM.',
   neural_rendering_scale: 'At 25%, the model processes fewer pixels, but lighting and fine detail may look softer. Display resolution stays the same.',
@@ -610,6 +612,12 @@ export const segmentedTitleControls: Record<string, SegmentedOption[]> = {
   display_mode: [
     { value: 'default', label: 'Borderless', matches: ['default', 'borderless'] },
     { value: 'windowed', label: 'Windowed' },
+  ],
+  fsr_version: [
+    { value: 'default', label: 'Auto', matches: ['default', 'auto'] },
+    { value: '4', label: 'FSR 4' },
+    { value: '3.1', label: 'FSR 3.1' },
+    { value: '2', label: 'FSR 2' },
   ],
   frame_rate: [
     { value: 'default', label: 'Auto' },

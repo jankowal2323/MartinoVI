@@ -168,7 +168,7 @@ pub fn previous_releases() -> Result<Vec<UpdateInfo>> {
 pub(super) fn build_stamp(exe: &[u8]) -> Result<&[u8]> {
     ensure!(exe.starts_with(b"MZ"), "Not a MartinoVI executable");
     let mut stamp = None;
-    for (offset, _) in exe.iter().enumerate().filter(|(_, b)| **b == b'V') {
+    for (offset, _) in exe.iter().enumerate().filter(|(_, b)| **b == b'M') {
         let Some(id) = exe[offset..]
             .strip_prefix(b"MartinoVI-BUILD-ID:")
             .and_then(|tail| tail.get(..28))

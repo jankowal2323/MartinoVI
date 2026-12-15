@@ -77,7 +77,7 @@ impl Opt {
             When::Now | When::Reset if !live && self.def.target.in_block() => {
                 When::Start("no hook of the condition of the settings manager's update")
             }
-            When::Reset if matches!(self.def.target, Target::Upscaler | Target::UpscalerScale) && !larp_gpu::dlss::live() => {
+            When::Reset if matches!(self.def.target, Target::Upscaler | Target::UpscalerScale | Target::FsrVersion) && !larp_gpu::dlss::live() => {
                 When::Start("none of DLSS, FSR and XeSS is there, or no hook of the title's frame reset")
             }
             w => w,
@@ -232,6 +232,14 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             "3" if s.target == Target::Upscaler => Some(3.0),
             t => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(t)).map(|c| c.value),
         },
+        // auto, or a version: 4, 3.1 (3), 2.
+        Target::FsrVersion => match text.trim().trim_start_matches(['v', 'V']) {
+            t if t.is_empty() || t.eq_ignore_ascii_case("auto") => Some(0.0),
+            "4" | "4.0" => Some(4.0),
+            "3" | "3.1" => Some(3.1),
+            "2" | "2.3" => Some(2.0),
+            _ => None,
+        },
         // A strength from 0 to 1, or off.
         Target::Sharpening => match text.trim() {
             t if t.eq_ignore_ascii_case("off") => Some(0.0),
@@ -315,6 +323,7 @@ fn ours(target: Target, value: Option<f64>) {
         }
         Target::Upscaler => larp_gpu::dlss::ask_upscaler(value.map(|v| v as u32)),
         Target::UpscalerScale => larp_gpu::dlss::ask_scale(value.unwrap_or(0.5)),
+        Target::FsrVersion => larp_gpu::fsr::ask_version(value),
         Target::Sharpening => larp_gpu::sharpen::ask(value.unwrap_or(0.2)),
         Target::Sharpener => larp_gpu::sharpen::ask_mode(value.unwrap_or(0.0) as u32),
         Target::RayReconstruction => larp_gpu::rr::ask(value.map(|v| v != 0.0)),
@@ -359,6 +368,7 @@ fn ours_status(target: Target) -> String {
         Target::FrameWarp | Target::FrameWarpReach => larp_gpu::framewarp::status(),
         Target::FrameGeneration => larp_gpu::dlssfg::status(),
         Target::Upscaler | Target::UpscalerScale => larp_gpu::dlss::status(),
+        Target::FsrVersion => larp_gpu::fsr::version_status(),
         Target::Sharpening | Target::Sharpener => larp_gpu::sharpen::status(),
         Target::RayReconstruction => larp_gpu::rr::status(),
         Target::NeuralRendering | Target::NeuralRenderingScale => larp_gpu::dlss::nr::status(),
@@ -767,6 +777,7 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
                 read(block, height_at, Kind::U32) as u32,
             )),
             Target::UpscalerScale
+            | Target::FsrVersion
             | Target::Reflex
             | Target::FrameWarp
             | Target::FrameWarpReach
@@ -809,6 +820,7 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
                 write(block, height_at, Kind::U32, f64::from(h));
             }
             Target::UpscalerScale
+            | Target::FsrVersion
             | Target::Reflex
             | Target::FrameWarp
             | Target::FrameWarpReach

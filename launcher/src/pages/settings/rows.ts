@@ -141,8 +141,15 @@ function folderRows(): string {
     </div>`
 }
 
+// Options only an NVIDIA card can use: left out on AMD handhelds.
+const NVIDIA_ONLY = new Set([
+  'dlssPreset', 'dlssInt8', 'ray_reconstruction', 'neural_rendering', 'neural_rendering_scale',
+  'upscaler_sharpener', 'reflex', 'frame_warp', 'frame_warp_reach', 'useMfgUnlocker', 'mfgUnlocker',
+])
+
 function fields(keys: string[]): string {
-  return `<div class="flat-rows">${keys.map(renderFieldByKey).join('')}</div>`
+  const shown = isNvidiaGpu() ? keys : keys.filter(key => !NVIDIA_ONLY.has(key))
+  return `<div class="flat-rows">${shown.map(renderFieldByKey).join('')}</div>`
 }
 
 function group(label: string, contents: string): string {
@@ -162,7 +169,7 @@ export function renderSection(section: Section, filtering: boolean): string {
     case 'advanced':
       return `${filtering ? '' : `<button type="button" class="btn sm ghost reload-ini" data-action="reload-settings"
           title="${tx('Reload settings.ini from disk')}">${icons.refresh}<span>${tx('Reload INI')}</span></button>`}
-        ${group('DLSS and performance', fields(advancedEngineFields))}
+        ${group(isNvidiaGpu() ? 'DLSS and performance' : 'Performance', fields(advancedEngineFields))}
         ${group('Overrides & Entitlements', fields(advancedOverrideFields) + renderPathSettingRow('shaderReplace'))}`
     case 'experimental':
       return `<div class="experimental-warning" role="note">

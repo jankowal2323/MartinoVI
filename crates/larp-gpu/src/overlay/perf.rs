@@ -634,11 +634,11 @@ mod sampler {
     /// A pool's colour, harmonized with the MartinoVI launcher theme palette.
     fn colour(pool: Pool) -> [u8; 3] {
         match pool {
-            Pool::Streamed => [0xf9, 0x73, 0x16],   // Ember orange
+            Pool::Streamed => crate::overlay::accent_rgb(), // theme accent (violet)
             Pool::Textures => [0xfb, 0xbf, 0x24],   // Warm amber
             Pool::Copies => [0x4a, 0xde, 0x80],     // Ready green
             Pool::FedHeap => [0x38, 0xbd, 0xf8],    // Crisp sky
-            Pool::Geometry => [0xc0, 0x84, 0xfc],   // Soft violet
+            Pool::Geometry => [0x81, 0x8c, 0xf8],   // Indigo
             Pool::RayTracing => [0xf8, 0x71, 0x71], // Coral red
             Pool::Bind => [0x2d, 0xd4, 0xbf],       // Teal
             Pool::FrameGen => [0xf4, 0x72, 0xb6],   // Rose

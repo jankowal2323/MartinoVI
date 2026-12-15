@@ -1518,5 +1518,19 @@ export default {
   "{0}. MartinoVI is tuned and tested on NVIDIA only.": "{0}。MartinoVI は NVIDIA でのみ調整とテストを行っています。",
   "{0}. MartinoVI is tuned and tested on NVIDIA only; AMD cards often crash in the shader compiler. LarpCity has a separate AMD build.": "{0}。MartinoVI は NVIDIA でのみ調整とテストを行っています。AMD のカードはシェーダーコンパイラーでクラッシュすることがよくあります。LarpCity には AMD 向けの別ビルドがあります。",
   "{0}/{1} runtimes verified": "{0}/{1} ランタイム検証済み",
-  "Press F9 in game for the performance overlay.": "ゲーム中に F9 を押すとパフォーマンスオーバーレイを表示します。"
+  "Press F9 in game for the performance overlay.": "ゲーム中に F9 を押すとパフォーマンスオーバーレイを表示します。",
+  "Violet": "バイオレット",
+  "FSR 4 looks best but costs about 5 ms a frame at 720p on a Ryzen Z1 Extreme. FSR 3.1 is the fast choice for handhelds. FSR 4 needs a fsr4 folder beside martinovi.exe. Also in the F10 menu.": "FSR 4 は最も高画質ですが、Ryzen Z1 Extreme の 720p で 1 フレームあたり約 5 ms かかります。FSR 3.1 は携帯機向けの高速な選択肢です。FSR 4 には martinovi.exe の横に fsr4 フォルダーが必要です。F10 メニューでも変更できます。",
+  "FSR 4": "FSR 4",
+  "FSR 3.1": "FSR 3.1",
+  "FSR 2": "FSR 2",
+  "Handheld 720p/30": "携帯機 720p/30",
+  "Handheld 1080p/30": "携帯機 1080p/30",
+  "Battery saver 720p/30": "省電力 720p/30",
+  "30 FPS": "30 FPS",
+  "FSR 3.1 {0}, no frame generation": "FSR 3.1 {0}、フレーム生成なし",
+  "FSR 3.1 Quality, no frame generation": "FSR 3.1 クオリティ、フレーム生成なし",
+  "Dark violet for handhelds (MartinoVI)": "携帯機向けのダークバイオレット (MartinoVI)",
+  "Only when Upscaler is set to FSR.": "アップスケーラーが FSR のときのみ。",
+  "FSR version": "FSR のバージョン"
 } satisfies Record<string, string>

@@ -30,6 +30,9 @@ pub enum Target {
     /// The render size while an upscaler of ours answers the title's, as
     /// a part of the output size (`apps/larp` `fsr_render_size`).
     UpscalerScale,
+    /// The FSR provider version (`larp_gpu::fsr::ask_version`): 0 the
+    /// runtime's newest, else 2, 3.1 or 4.
+    FsrVersion,
     /// The driver's low latency mode (`larp_gpu::reflex`): 0 off, 1 on,
     /// 2 on with boost.
     Reflex,
@@ -101,6 +104,7 @@ impl Target {
             Target::Field { .. } | Target::OutputSize { .. } => None,
             Target::Upscaler => Some("DLSS where the card has it, else FSR"),
             Target::UpscalerScale => Some("performance"),
+            Target::FsrVersion => Some("auto"),
             Target::Sharpening => Some("0.2"),
             Target::RayReconstruction => Some("off"),
             Target::NeuralRendering => Some("off"),
@@ -128,6 +132,7 @@ impl Target {
         match self {
             Target::Field { .. } | Target::OutputSize { .. } | Target::DrawScale => true,
             Target::UpscalerScale
+            | Target::FsrVersion
             | Target::Reflex
             | Target::FrameWarp
             | Target::FrameWarpReach
@@ -485,6 +490,16 @@ pub const SETTINGS: &[Setting] = &[
         ],
         when: When::Reset,
         env: Some("LARP_UPSCALER_SCALE"),
+    },
+    Setting {
+        key: "fsr_version",
+        page: Page::Picture,
+        label: "FSR version",
+        about: "FSR 4 looks best but costs about 5 ms a frame at 720p on a Ryzen Z1 Extreme (Radeon 780M) (needs the FSR 4 library in the FSR folder). FSR 3.1 is the fast default for handhelds. FSR 2 is the cheapest.",
+        target: Target::FsrVersion,
+        choices: &[c("auto", 0.0), c("4", 4.0), c("3.1", 3.1), c("2", 2.0)],
+        when: When::Reset,
+        env: Some("LARP_FSR_VERSION"),
     },
     Setting {
         key: "upscaler_sharpening",

@@ -165,9 +165,22 @@ pub(super) struct Menu {
 /// The options of settings page `page`, by index into the state's: not one given
 /// at the launch alone.
 fn on_page(s: &State, page: usize) -> Vec<usize> {
+    let amd = larp_gpu::host_is_amd();
     (0..s.opts.len())
         .filter(|&i| s.opts[i].def.page == PAGES[page] && !s.opts[i].def.at_launch() && !s.opts[i].def.ini_only())
+        .filter(|&i| !(amd && nvidia_only(s.opts[i].def.target)))
         .collect()
+}
+
+/// Options only an NVIDIA card can use (DLSS Ray Reconstruction and its
+/// sharpener, DLSS 5, Reflex, Frame Warp): left out of the menu on an AMD
+/// handheld. `settings.ini` keeps them.
+fn nvidia_only(target: larp_game::settings::Target) -> bool {
+    use larp_game::settings::Target as T;
+    matches!(
+        target,
+        T::RayReconstruction | T::NeuralRendering | T::NeuralRenderingScale | T::Sharpener | T::Reflex | T::FrameWarp | T::FrameWarpReach
+    )
 }
 
 fn index(pick: Pick) -> usize {

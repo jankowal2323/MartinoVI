@@ -238,6 +238,47 @@ fn title_version(desc: *const u8) -> Option<u32> {
 /// place of its console's, and a message callback of ours (the title gives
 /// none). Returns the context and the runtime's result; a refused context
 /// has no runtime, and its dispatches record nothing.
+/// The FSR version the F10 menu or `settings.ini` asked for (`fsr_version`):
+/// 0 none (then `LARP_FSR_VERSION`, else the runtime's newest), else the
+/// version times ten (20, 31, 40). Read when the title makes its upscaler
+/// context, which a change of it makes anew (a frame reset).
+static ASKED_VERSION: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// The versions the runtime offered at the last context's making.
+static OFFERED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Asks for an FSR version (`larp_hle`'s `fsr_version`): `None` or 0 for
+/// the runtime's choice, else 2, 3.1 or 4.
+pub fn ask_version(version: Option<f64>) {
+    let tenths = version.filter(|v| *v > 0.0).map_or(0, |v| (v * 10.0).round() as u32);
+    if ASKED_VERSION.swap(tenths, Relaxed) != tenths {
+        // The provider is chosen as the context is made: have the title make it anew.
+        crate::dlss::ask_reset();
+    }
+}
+
+fn asked_version() -> Option<String> {
+    match ASKED_VERSION.load(Relaxed) {
+        0 => std::env::var("LARP_FSR_VERSION").ok(),
+        40 => Some("4".into()),
+        31 => Some("3.1".into()),
+        20 => Some("2".into()),
+        other => Some(format!("{}.{}", other / 10, other % 10)),
+    }
+}
+
+/// The menu's line for `fsr_version`: what runs and what the runtime offers.
+pub fn version_status() -> String {
+    let offered = OFFERED.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let running = version();
+    match (running, offered.is_empty()) {
+        (Some(run), false) => format!("Running FSR {run}. Offered here: {}.", offered.join(", ")),
+        (Some(run), true) => format!("Running FSR {run}."),
+        (None, false) => format!("Offered here: {}. Takes effect when FSR upscales.", offered.join(", ")),
+        (None, true) => "Takes effect when FSR upscales. FSR 4 needs its library in the FSR folder.".into(),
+    }
+}
+
 pub(crate) fn create(desc: *const u8) -> (Context, u32) {
     let _zone = larp_tracy::zone!("upscaler: FSR context");
     // SAFETY: the title's description of this type.
@@ -263,14 +304,13 @@ pub(crate) fn create(desc: *const u8) -> (Context, u32) {
     // (FSR 4 on a card without it, or without the FSR 4 library in
     // `LARP_FSR_PATH`) falls back to the runtime's own choice, said once.
     let mut override_desc = ffx::OverrideVersion { header: Header::new(ffx::OVERRIDE_VERSION), version_id: 0 };
-    let asked = std::env::var("LARP_FSR_VERSION").ok();
-    let picked = match ffx::pick_version(asked.as_deref(), &ffx::versions(ffx::CREATE_UPSCALE)) {
+    let asked = asked_version();
+    let offered = ffx::versions(ffx::CREATE_UPSCALE);
+    *OFFERED.lock().unwrap_or_else(|e| e.into_inner()) = offered.iter().map(|(_, n)| n.clone()).collect();
+    let picked = match ffx::pick_version(asked.as_deref(), &offered) {
         Ok(picked) => picked,
         Err(why) => {
-            static SAID: AtomicBool = AtomicBool::new(false);
-            if !SAID.swap(true, Relaxed) {
-                tracing::warn!("FSR: {why}; the runtime picks the newest it offers");
-            }
+            tracing::warn!("FSR: {why}; the runtime picks the newest it offers");
             None
         }
     };
@@ -284,7 +324,7 @@ pub(crate) fn create(desc: *const u8) -> (Context, u32) {
         override_desc.version_id = *id;
         // SAFETY: the last description of the chain, alive for the call.
         unsafe { (*tail).next = &mut override_desc.header };
-        tracing::info!(version = name.as_str(), "FSR: provider chosen by LARP_FSR_VERSION");
+        tracing::info!(version = name.as_str(), "FSR: provider chosen (fsr_version, LARP_FSR_VERSION)");
     }
     let mut create = CreateUpscale {
         header: Header { kind: ffx::CREATE_UPSCALE, next: &mut backend.header },

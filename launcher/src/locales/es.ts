@@ -1356,5 +1356,19 @@ export default {
   "You're up to date": "Tienes la última versión",
   "Your settings, saves and shader cache are kept.": "Se conservarán tus ajustes, partidas guardadas y caché de shaders.",
   "{0} {1} + {0} FG 2×": "{0} en {1} + {0} FG 2×",
-  "{0} · {1} video memory": "{0} · {1} de memoria de video"
+  "{0} · {1} video memory": "{0} · {1} de memoria de video",
+  "Violet": "Violeta",
+  "FSR 4 looks best but costs about 5 ms a frame at 720p on a Ryzen Z1 Extreme. FSR 3.1 is the fast choice for handhelds. FSR 4 needs a fsr4 folder beside martinovi.exe. Also in the F10 menu.": "FSR 4 se ve mejor, pero cuesta unos 5 ms por fotograma a 720p en un Ryzen Z1 Extreme. FSR 3.1 es la opción rápida para portátiles de mano. FSR 4 necesita una carpeta fsr4 junto a martinovi.exe. También en el menú F10.",
+  "FSR 4": "FSR 4",
+  "FSR 3.1": "FSR 3.1",
+  "FSR 2": "FSR 2",
+  "Handheld 720p/30": "Portátil 720p/30",
+  "Handheld 1080p/30": "Portátil 1080p/30",
+  "Battery saver 720p/30": "Ahorro de batería 720p/30",
+  "30 FPS": "30 FPS",
+  "FSR 3.1 {0}, no frame generation": "FSR 3.1 {0}, sin generación de fotogramas",
+  "FSR 3.1 Quality, no frame generation": "FSR 3.1 Calidad, sin generación de fotogramas",
+  "Dark violet for handhelds (MartinoVI)": "Violeta oscuro para portátiles (MartinoVI)",
+  "Only when Upscaler is set to FSR.": "Solo cuando el escalador es FSR.",
+  "FSR version": "Versión de FSR"
 } satisfies Record<string, string>

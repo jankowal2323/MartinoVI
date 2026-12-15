@@ -40,35 +40,38 @@ function fixture(nvidia = true) {
   return state
 }
 
-test('presets use one batch, preserve resolution and cap, and describe actual GPU choices', () => {
+test('handheld presets use one batch, set resolution and 30 FPS, and describe actual GPU choices', () => {
   for (const nvidia of [true, false]) {
     const s = fixture(nvidia)
-    for (const [id, mode, draw, density] of [
-      ['performance', 'performance', '80%', '65%'], ['balanced', 'quality', '100%', '100%'],
-      ['quality', 'native', '125%', '100%'],
+    for (const [id, mode, draw, density, resolution] of [
+      ['handheld-720', 'quality', '100%', '100%', '1280x720'], ['handheld-1080', 'performance', '80%', '75%', '1920x1080'],
+      ['battery', 'performance', '70%', '65%', '1280x720'],
     ]) {
       s.applyGraphicsPreset(id)
       const [config, batch] = s.writes.splice(0)
       assert.equal(config, 'config')
       assert.equal(s.writes.length, 0)
-      assert.equal(batch.frame_generation, '2x')
-      assert.equal(batch.frame_generator, nvidia ? 'dlss' : 'fsr')
-      assert.equal(batch.upscaler, batch.frame_generator)
+      // Frame generation only where DLSS FG exists; a handheld at 30 FPS goes without.
+      assert.equal(batch.frame_generation, nvidia ? '2x' : 'off')
+      assert.equal(batch.frame_generator, nvidia ? 'dlss' : undefined)
+      assert.equal(batch.upscaler, nvidia ? 'dlss' : 'fsr')
+      assert.equal(batch.fsr_version, nvidia ? undefined : '3.1')
       assert.equal(batch.upscaler_mode, mode)
       assert.equal(batch.draw_scale, draw)
       assert.equal(batch.crowd_density, density)
       assert.equal(batch.traffic_density, density)
+      assert.equal(batch.frame_rate, '30')
       assert.equal(batch.reflex, nvidia ? 'on' : undefined)
       assert.equal(s.config.launch.useMfgUnlocker, nvidia ? true : undefined)
-      assert.equal(s.config.launch.console, id === 'quality' ? 'series-x' : 'series-s')
-      assert.equal(s.config.launch.resolution, '1920x1080')
-      assert.equal(s.values.frame_rate, '40')
+      assert.equal(s.config.launch.console, 'series-s')
+      assert.equal(s.config.launch.resolution, resolution)
+      assert.equal(s.values.frame_rate, '30')
       const selected = s.graphicsPresets().find(s.matchesPreset)
       assert.equal(selected.id, id)
-      assert.match(selected.description, nvidia ? /DLSS FG 2×/ : /FSR FG 2×/)
-      assert.ok(selected.description.includes(draw) && selected.description.includes(density))
+      assert.match(selected.description, nvidia ? /DLSS FG 2×/ : /no frame generation/)
+      assert.ok(selected.description.includes(draw) && selected.description.includes(density) && selected.description.includes(resolution))
       assert.doesNotMatch(selected.description, /Gi?B/)
-      if (!nvidia) assert.doesNotMatch(selected.description, /Reflex|DLAA|MFG/)
+      if (!nvidia) assert.doesNotMatch(selected.description, /Reflex|DLAA|MFG|FG 2×/)
     }
   }
 })
@@ -76,10 +79,10 @@ test('presets use one batch, preserve resolution and cap, and describe actual GP
 test('individual changes clear the preset and the Settings shortcut remains limited to upscaling', () => {
   const s = fixture()
   s.hardwarePending = true
-  s.applyGraphicsPreset('quality')
+  s.applyGraphicsPreset('handheld-1080')
   assert.deepEqual(s.writes, [])
   s.hardwarePending = false
-  s.applyGraphicsPreset('balanced')
+  s.applyGraphicsPreset('handheld-720')
   for (const [target, key, value] of [[s.config.launch, 'resolution', 'default'], [s.config.launch, 'console', 'series-x'],
     [s.values, 'frame_rate', '60'], [s.values, 'upscaler', 'fsr'], [s.values, 'motion_blur', 'off'], [s.values, 'taa', '0']]) {
     const previous = target[key]
@@ -87,7 +90,7 @@ test('individual changes clear the preset and the Settings shortcut remains limi
     assert.equal(s.graphicsPresets().find(s.matchesPreset), undefined, key)
     if (previous == null) delete target[key]
     else target[key] = previous
-    assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'balanced')
+    assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'handheld-720')
   }
   s.applyBestPreset()
   assert.deepEqual(s.writes.at(-1), {
@@ -260,9 +263,9 @@ test('N05 presets describe, write and match the effective values with pinned fra
     const flush = s.flushSettingWrites
     s.flushSettingWrites = label => { feedback.push(label); flush() }
     s.applyBestPreset()
-    s.applyGraphicsPreset('balanced')
+    s.applyGraphicsPreset('handheld-720')
     const selected = s.graphicsPresets().find(s.matchesPreset)
-    assert.equal(selected.id, 'balanced')
+    assert.equal(selected.id, 'handheld-720')
     for (const text of [selected.description, ...feedback]) {
       assert.doesNotMatch(text, /2[×x]/)
       assert.match(text, /Unchanged by preset · Frame generation: Off/)
@@ -275,7 +278,7 @@ test('N05 presets describe, write and match the effective values with pinned fra
     assert.equal(s.settingValue('frame_generation'), 'off')
     delete s.config.linux.pins.frame_generation
     s.applyBestPreset()
-    assert.equal(s.settingValue('frame_generation'), '2x')
-    assert.match(feedback.at(-1), /2×/)
+    assert.equal(s.settingValue('frame_generation'), nvidia ? '2x' : 'off')
+    assert.match(feedback.at(-1), nvidia ? /2×/ : /no frame generation/)
   }
 })

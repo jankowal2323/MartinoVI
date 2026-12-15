@@ -1569,5 +1569,19 @@ export default {
   "You're up to date": "최신 버전입니다",
   "Your settings, saves and shader cache are kept.": "설정, 저장 데이터, 셰이더 캐시는 유지됩니다.",
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} 2× 프레임 생성",
-  "{0} · {1} video memory": "{0} · 비디오 메모리 {1}"
+  "{0} · {1} video memory": "{0} · 비디오 메모리 {1}",
+  "Violet": "바이올렛",
+  "FSR 4 looks best but costs about 5 ms a frame at 720p on a Ryzen Z1 Extreme. FSR 3.1 is the fast choice for handhelds. FSR 4 needs a fsr4 folder beside martinovi.exe. Also in the F10 menu.": "FSR 4는 화질이 가장 좋지만 Ryzen Z1 Extreme의 720p에서 프레임당 약 5ms가 듭니다. FSR 3.1은 휴대용 기기에 빠른 선택입니다. FSR 4에는 martinovi.exe 옆에 fsr4 폴더가 필요합니다. F10 메뉴에서도 바꿀 수 있습니다.",
+  "FSR 4": "FSR 4",
+  "FSR 3.1": "FSR 3.1",
+  "FSR 2": "FSR 2",
+  "Handheld 720p/30": "휴대용 720p/30",
+  "Handheld 1080p/30": "휴대용 1080p/30",
+  "Battery saver 720p/30": "배터리 절약 720p/30",
+  "30 FPS": "30 FPS",
+  "FSR 3.1 {0}, no frame generation": "FSR 3.1 {0}, 프레임 생성 없음",
+  "FSR 3.1 Quality, no frame generation": "FSR 3.1 품질, 프레임 생성 없음",
+  "Dark violet for handhelds (MartinoVI)": "휴대용 기기를 위한 어두운 바이올렛 (MartinoVI)",
+  "Only when Upscaler is set to FSR.": "업스케일러가 FSR일 때만.",
+  "FSR version": "FSR 버전"
 } satisfies Record<string, string>

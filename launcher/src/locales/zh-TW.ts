@@ -1593,5 +1593,19 @@ export default {
   "You're up to date": "已是最新版本",
   "Your settings, saves and shader cache are kept.": "設定、存檔和著色器快取都會保留。",
   "{0} {1} + {0} FG 2×": "{0} {1}模式 + {0} 2× 影格生成",
-  "{0} · {1} video memory": "{0} · {1} 顯示記憶體"
+  "{0} · {1} video memory": "{0} · {1} 顯示記憶體",
+  "Violet": "紫羅蘭",
+  "FSR 4 looks best but costs about 5 ms a frame at 720p on a Ryzen Z1 Extreme. FSR 3.1 is the fast choice for handhelds. FSR 4 needs a fsr4 folder beside martinovi.exe. Also in the F10 menu.": "FSR 4 畫質最好，但在 Ryzen Z1 Extreme 上 720p 每幀約需 5 毫秒。FSR 3.1 是掌機的快速選擇。FSR 4 需要在 martinovi.exe 旁放置 fsr4 資料夾。也可在 F10 選單中變更。",
+  "FSR 4": "FSR 4",
+  "FSR 3.1": "FSR 3.1",
+  "FSR 2": "FSR 2",
+  "Handheld 720p/30": "掌機 720p/30",
+  "Handheld 1080p/30": "掌機 1080p/30",
+  "Battery saver 720p/30": "省電 720p/30",
+  "30 FPS": "30 FPS",
+  "FSR 3.1 {0}, no frame generation": "FSR 3.1 {0}，無幀生成",
+  "FSR 3.1 Quality, no frame generation": "FSR 3.1 品質，無幀生成",
+  "Dark violet for handhelds (MartinoVI)": "為掌機設計的深紫色 (MartinoVI)",
+  "Only when Upscaler is set to FSR.": "僅當超解析度為 FSR 時。",
+  "FSR version": "FSR 版本"
 } satisfies Record<string, string>
