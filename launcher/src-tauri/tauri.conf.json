@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "VODKA",
+  "productName": "MartinoVI",
   "version": "0.7.5",
-  "identifier": "app.skuza.vodka",
+  "identifier": "app.jankowal2323.martinovi",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://127.0.0.1:1420",
@@ -13,7 +13,7 @@
     "windows": [{
       "label": "main",
       "create": false,
-      "title": "VODKA",
+      "title": "MartinoVI",
       "decorations": false,
       "width": 1040,
       "height": 700,

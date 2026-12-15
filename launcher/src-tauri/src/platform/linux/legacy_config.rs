@@ -109,7 +109,7 @@ pub(crate) fn candidate(base: &Path) -> Result<Option<PathBuf>> {
     let dir = Environment::capture().xdg("XDG_CONFIG_HOME", ".config")?;
     for path in [
         dir.join("vodka/launcher.json"),
-        dir.join("app.skuza.vodka/launcher-config.json"),
+        dir.join("app.jankowal2323.martinovi/launcher-config.json"),
     ] {
         if path.try_exists()? {
             return Ok(Some(path));

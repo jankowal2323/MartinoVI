@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repack a staged VODKA Windows portable release for x86-64 Linux."""
+"""Repack a staged MartinoVI Windows portable release for x86-64 Linux."""
 
 import argparse
 import gzip
@@ -16,7 +16,7 @@ import tempfile
 # Keep this list in sync with scripts/build-release.ps1. Never archive an
 # entire installation, which can contain saves, prefixes and downloaded DLLs.
 REQUIRED = (
-    "vodka.exe", "LICENSE", "README.md", "CHANGELOG.md",
+    "martinovi.exe", "LICENSE", "README.md", "CHANGELOG.md",
     "licenses/D3D12MA-LICENSE.txt", "licenses/D3D12MA-NOTICES.txt",
     "licenses/VI-Ultrawide-CREDITS.txt",
     "linux/common.sh", "linux/run.sh", "linux/setup.sh",
@@ -24,7 +24,7 @@ REQUIRED = (
 )
 SHADER = re.compile(r"[0-9a-f]{16}\.(compute|pixel|vertex|mesh)\.(dxil|views|interface|cbvs|srvs|tsrvs|tuavs)")
 SHADOW = "191ecaed66eea3b1.compute.dxil"
-LAUNCHER = "vodka-launcher"
+LAUNCHER = "martinovi-launcher"
 
 
 def checked(path: Path, *, directory: bool = False) -> Path:
@@ -40,13 +40,13 @@ def checked(path: Path, *, directory: bool = False) -> Path:
     return path
 
 
-BUILD = re.compile(rb"VODKA-BUILD-ID:([^;\x00]{1,96});")
-SOURCE = re.compile(rb"VODKA-SOURCE:([^;\x00]{1,128});")
+BUILD = re.compile(rb"MartinoVI-BUILD-ID:([^;\x00]{1,96});")
+SOURCE = re.compile(rb"MartinoVI-SOURCE:([^;\x00]{1,128});")
 
 
 def check_identity(blob: bytes, build_id: str) -> None:
     if set(BUILD.findall(blob)) != {build_id.encode("ascii")}:
-        raise ValueError("Missing or mismatched VODKA build ID")
+        raise ValueError("Missing or mismatched MartinoVI build ID")
 
 
 def native_digest(blob: bytes, sha256: str, commit: str, version: str, build_id: str) -> None:
@@ -108,7 +108,7 @@ def package(root: Path, output: Path, native: Path, sha256: str,
             commit: str, version: str, build_id: str) -> None:
     native_digest(checked(native).read_bytes(), sha256, commit, version, build_id)
     files = payload(root)
-    check_identity(files["vodka.exe"].read_bytes(), build_id)
+    check_identity(files["martinovi.exe"].read_bytes(), build_id)
     files[LAUNCHER] = native
     if native.resolve() == output.resolve():
         raise ValueError("Choose a separate output for the Linux archive")
@@ -126,7 +126,7 @@ def package(root: Path, output: Path, native: Path, sha256: str,
             write_archive(archive, files)
         # Verify the bytes that will ship, including a change during staging.
         with tarfile.open(temp, mode="r:gz") as archive:
-            for name in ("vodka.exe", LAUNCHER):
+            for name in ("martinovi.exe", LAUNCHER):
                 item = archive.getmember(f"vodka/{name}")
                 if not item.isfile() or item.mode != (0o755 if name == LAUNCHER else 0o644):
                     raise ValueError(f"Invalid archived mode for {name}")
@@ -142,7 +142,7 @@ def package(root: Path, output: Path, native: Path, sha256: str,
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("portable", type=Path, help="extracted vodka-win64.zip directory")
+    parser.add_argument("portable", type=Path, help="extracted martinovi-win64.zip directory")
     parser.add_argument("output", type=Path, help="destination .tar.gz file")
     parser.add_argument("--native", type=Path, required=True, help="Tauri launcher from the matching Linux build")
     parser.add_argument("--sha256", required=True)

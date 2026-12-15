@@ -31,7 +31,7 @@ param(
     # Layer and title memory targets (vodka run --card-budget / --stream-budget), MB.
     [int]$CardBudget = 0,
     [int]$StreamBudget = 0,
-    [string]$Exe = (Join-Path $PSScriptRoot '..\vodka.exe')
+    [string]$Exe = (Join-Path $PSScriptRoot '..\martinovi.exe')
 )
 $ErrorActionPreference = 'Stop'
 $Exe = (Resolve-Path $Exe).Path
@@ -68,7 +68,7 @@ if ($Fsr -eq 'off') {
     $env:LARP_FSR_VERSION = $Fsr
 }
 
-Write-Host "VODKA Legion Go: $Profile/30, FSR $Fsr ($Mode), textures $TextureDetail"
+Write-Host "MartinoVI Legion Go: $Profile/30, FSR $Fsr ($Mode), textures $TextureDetail"
 Write-Host "frame log: $Log"
 $console = [IO.Path]::ChangeExtension($Log, '.log')
 Write-Host "console log: $console"

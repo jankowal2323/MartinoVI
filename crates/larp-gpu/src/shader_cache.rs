@@ -666,7 +666,7 @@ impl ShaderCache {
 }
 
 /// The cache file format's name. `VSH5`: adds promoted root/table bindings,
-/// `raw_uav_shift_base`, and `packed_shifts` (with VODKA's BLAKE3 entry digest);
+/// `raw_uav_shift_base`, and `packed_shifts` (with MartinoVI's BLAKE3 entry digest);
 /// older formats are ignored and translated again.
 const MAGIC: &[u8; 4] = b"VSH5";
 const STAGES: [HwStage; 8] = [

@@ -90,11 +90,11 @@ fi
 # Check before linux_path resolves links. A redirected log must not
 # truncate an unrelated file or block launch on a pipe.
 if [[ ${LARP_LOG_FILE:-} == /* && ( -L $LARP_LOG_FILE || ( -e $LARP_LOG_FILE && ! -f $LARP_LOG_FILE ) ) ]]; then
-    printf 'Skipping non-regular VODKA log: %s\n' "$LARP_LOG_FILE" >&2
+    printf 'Skipping non-regular MartinoVI log: %s\n' "$LARP_LOG_FILE" >&2
     export LARP_LOG_FILE=
 fi
 if ((!print_env)) && [[ -n ${LARP_LOG_FILE:-} ]]; then
-    printf 'VODKA log: %s\n' "$LARP_LOG_FILE" >&2
+    printf 'MartinoVI log: %s\n' "$LARP_LOG_FILE" >&2
 fi
 # Match the desktop launcher's FSR search order for direct and legacy launches.
 # An explicit override (including an empty value) always wins.
@@ -138,7 +138,7 @@ fi
 export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}d3dcompiler_47=n"
 # Pass a Windows path to avoid GE-Proton routing the CLI via a GUI shim
 # which loses stdout and the process exit status.
-cmd=("$command_path" "$(wine_path "$bin/vodka.exe")" "${args[@]}")
+cmd=("$command_path" "$(wine_path "$bin/martinovi.exe")" "${args[@]}")
 if ((print_env)); then
     printf 'Runner=%s\nWINEPREFIX=%s\nLARP_DATA_DIR=%s\nLARP_CACHE_DIR=%s\nLARP_SHADER_REPLACE=%s\n' \
         "$runner" "$WINEPREFIX" "$LARP_DATA_DIR" "$LARP_CACHE_DIR" "$LARP_SHADER_REPLACE"

@@ -1,4 +1,4 @@
-# VODKA na Lenovo Legion Go (Ryzen Z1 Extreme)
+# MartinoVI na Lenovo Legion Go (Ryzen Z1 Extreme)
 
 Stan: **wersja robocza** na gałęzi `legion-go`. Sekcje oznaczone *nie zmierzone* czekają na pomiary w grze.
 
@@ -11,7 +11,7 @@ Stan: **wersja robocza** na gałęzi `legion-go`. Sekcje oznaczone *nie zmierzon
 | Pamięć | 16 GB LPDDR5X, z czego 3 GB zarezerwowane jako UMA „VRAM” (Windows widzi 12,7 GB) |
 | Sterownik | AMD 32.0.23044.19 |
 | System | Windows 11 (build 26300) |
-| Gra | plik wykonywalny Series X/S w wersji 1.0.2.1 (wspierana przez VODKA), profil konsoli `series-s` |
+| Gra | plik wykonywalny Series X/S w wersji 1.0.2.1 (wspierana przez MartinoVI), profil konsoli `series-s` |
 
 ## Upscaling: FSR 4 vs FSR 3.1 vs FSR 2 (zmierzone)
 
@@ -24,7 +24,7 @@ Stan: **wersja robocza** na gałęzi `legion-go`. Sekcje oznaczone *nie zmierzon
 | `amd_fidelityfx_dx12.dll` (loader) | 1.0.2.45326 | brak podpisu | `6BF0D4F89611FF3C…` |
 | `OptiScaler.dll` + XeSS + D3D12Core | OptiScaler 0.7.9 | OptiScaler brak, XeSS/D3D12Core podpisane | — |
 
-Upscaler 4.0.2 to **nieoficjalny build ścieżki INT8** (modele `fsr4_model_v07_i8_pass1…12`), skompilowany przez osobę trzecią z kodu `FidelityFX-SDK_WithFSR4`. Nie da się go porównać z sumą kontrolną AMD. VODKA go **nie dołącza** i nie pobiera; użytkownik może wskazać własny plik.
+Upscaler 4.0.2 to **nieoficjalny build ścieżki INT8** (modele `fsr4_model_v07_i8_pass1…12`), skompilowany przez osobę trzecią z kodu `FidelityFX-SDK_WithFSR4`. Nie da się go porównać z sumą kontrolną AMD. MartinoVI go **nie dołącza** i nie pobiera; użytkownik może wskazać własny plik.
 
 Oficjalny, podpisany FidelityFX SDK 2.4.0 (pobierany przez `get-runtimes.ps1` z przypiętym SHA-256) na tym GPU oferuje tylko **FSR 3.1.6 i 2.3.4**. FSR 4 (FP8) jest tam wyłącznie dla RDNA 4.
 
@@ -64,7 +64,7 @@ Na zimnym GPU (pierwszy przebieg) oficjalny FSR 3.1.6 kosztował 3,42 ms przy 72
 
 - Profil konsoli `series-s`, limit 30 FPS, wyjście 1280×720, FSR 3.1 Quality (render 848×480).
 - `LARP_LAZY_PIPELINES=1`, `LARP_PIPELINE_MEMORY_GATE=commit`, `LARP_PIPELINE_WORKERS=8` (ustawia je skrypt).
-- Po każdej dłuższej sesji: `vodka.exe prepare-shaders --prepare-mode played` (1–2 min), żeby nowe miejsca nie kompilowały się w grze.
+- Po każdej dłuższej sesji: `martinovi.exe prepare-shaders --prepare-mode played` (1–2 min), żeby nowe miejsca nie kompilowały się w grze.
 - Ray tracing **włączony**: bez niego oświetlenie i cutscenki są czarne.
 - **Nie** ustawiać `--card-budget` poniżej budżetu systemu (patrz przebieg 8).
 - Na czas gry zamknąć inne programy (Spotify, animowana tapeta, przeglądarka). Każde kilkaset MB RAM ma znaczenie.

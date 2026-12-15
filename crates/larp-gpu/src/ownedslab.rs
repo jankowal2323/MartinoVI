@@ -114,7 +114,7 @@ struct Slabs<H> {
     now: Option<Now<H>>,
 }
 
-/// Adapted from VODKA #1644 (larpcity/larp #6276, VictoryX-dev/Revive #110).
+/// Adapted from MartinoVI #1644 (larpcity/larp #6276, VictoryX-dev/Revive #110).
 /// The old heap may call into the driver on final release, even if growth failed.
 struct Placing<H> {
     placed: Option<(H, u64, Placed)>,
