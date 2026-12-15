@@ -58,7 +58,11 @@ Na zimnym GPU (pierwszy przebieg) oficjalny FSR 3.1.6 kosztował 3,42 ms przy 72
 - `LARP_FRAMETIME_LOG=<plik.csv>`: jedna linia na klatkę (czas, interwał), raz na sekundę pamięć karty i systemu. `scripts/frametime_stats.py` liczy z niej średni FPS, 1%/0,1% low, percentyle i przycięcia.
 - `prepare-shaders --prepare-mode played`: kompiluje poza grą dokładnie te pipeline'y, które gra rysowała we wcześniejszych sesjach (plus wszystkie compute), tą samą ścieżką co start gry, i zapisuje je do cache, z którego gra je wczytuje. Tryby `balanced`/`full` rozgrzewały tylko cache sterownika, z którego gra na 780M nie korzystała.
 - `LARP_PIPELINE_MEMORY_GATE=commit`: liczba wątków kompilacji zależy tylko od zapasu commit (RAM + plik stronicowania), jak w larp-amd, a nie od wolnego fizycznego RAM.
-- `scripts/legion-go-run.ps1`: profil 720p/30 i 1080p/30, FSR do wyboru, kompilacja na żądanie, 8 wątków kompilacji, przełączniki `-NoRayTracing`, `-Dred`, `-CardBudget`, `-StreamBudget`.
+- `scripts/legion-go-run.ps1`: profil 720p/30 i 1080p/30, FSR do wyboru, kompilacja na żądanie, 8 wątków kompilacji, przełączniki `-NoRayTracing`, `-Dred`, `-CardBudget`, `-StreamBudget`, `-DrawScale`, `-CrowdDensity`, `-TrafficDensity`, `-Overlay`.
+- Menu F10 i launcher: opcja **FSR version** (auto / 4 / 3.1 / 2). Działa od następnego uruchomienia gry (patrz przebieg C niżej).
+- Na zintegrowanym GPU zmiana upscalera i jego trybu w F10 też czeka na następny start: przełączanie na żywo przebudowuje bufory gry i kończyło się brakiem pamięci.
+- Tylko handheldy: menu F10 i launcher nie pokazują DLSS, Reflex, Frame Warp, DLSS 5 ani MFG. Kod NVIDIA zostaje w środku nieużywany, żeby dało się przenosić poprawki z vodka i larp-amd.
+- Fioletowy motyw launchera, menu F10 i panelu F9 (domyślny). Presety launchera: Handheld 720p/30, Handheld 1080p/30, Oszczędzanie baterii 720p/30.
 
 ## Ustawienia zalecane (na podstawie pomiarów)
 
@@ -95,6 +99,21 @@ Wnioski:
 - Przebiegu 8 nie da się porównać FPS z przebiegiem 7: gracz jechał do Vice City, cięższej sceny (poza tym FPS jak wcześniej). Pewne są tylko dane o pamięci: tekstury −2 i stream 600 MB nie zmniejszyły „VRAM”, a przy `--card-budget 6500` vodka była nad limitem w 900 z 900 pomiarów i ciągle przenosiła zasoby (9 496 przeniesień). Tego limitu nie ustawiać.
 - 1080p/30: nie mierzone w grze. Przy 720p nie ma zapasu pamięci, więc 1080p nie jest realne bez zmian w pamięci.
 
+### Dystans rysowania 70% i FSR 4 (15.12.2026)
+
+Okno 120 s od wejścia do świata (ten sam zapis, stanie i jazda; okna wyznaczone po spadku z 30 FPS menu). Tekstury −1, RT włączony, 720p, Quality (render 848×480). A to wcześniejszy przebieg przeliczony w ten sam sposób, dlatego jego liczby różnią się od tabeli wyżej.
+
+| Przebieg | Ustawienia | Średni FPS | Mediana klatki | p99 | 1% low | Przycięcia >100 ms | Min. wolny RAM |
+|---|---|---|---|---|---|---|---|
+| A | draw 100%, tłum/ruch 100%, FSR 3.1 | 11,5 | 81,1 ms | 250 ms | 2,6 | 173 | 138 MB |
+| B | draw 70%, tłum/ruch 75%, FSR 3.1 | **13,7** | **69,1 ms** | **159 ms** | **3,9** | **89** | 23 MB |
+| D | draw 70%, tłum/ruch 75%, **FSR 4.0.2** | 12,1 | 77,4 ms | 214 ms | 2,8 | 145 | 15 MB |
+
+- Dystans rysowania 70% z tłumem i ruchem 75%: +19% średniego FPS i o połowę mniej przycięć niż A. Mediana liczby wywołań rysowania spadła z 5 398 do 4 288 na klatkę.
+- Po ok. 4 minutach B spadł do 9,2 FPS (1% low 1,1) przy wolnym RAM poniżej 25 MB: pamięć nadal jest główną blokadą.
+- FSR 4 kosztuje ok. 12% średniego FPS względem FSR 3.1 przy tych samych ustawieniach, zgodnie z pomiarem w benchmarku (ok. 5 ms wobec 2 ms). Według gracza obraz wygląda o wiele lepiej, a różnicy FPS prawie nie czuć. Przy 720p to rozsądny wybór.
+- Przebieg C (przerwany): przełączenie FSR w F10 w trakcie gry, w świecie, skończyło się brakiem pamięci (`alias pool: could not allocate the shared heap`, potem `E_OUTOFMEMORY` nawet dla buforów 256 B) i wyłączeniem gry. W przebiegu B przełączenie w menu głównym poprzedziło kropki w regularnej siatce na całym obrazie. W C bez przełączania kropek nie było, w D też. Dlatego wersja FSR działa teraz od następnego startu.
+
 ## Znane problemy i ryzyka
 
 - **Pamięć to główna blokada.** Na APU GPU i CPU dzielą jeden RAM, a vodka trzyma osobne kopie pamięci gry dla GPU (pula Copies, sterta gry). Realna poprawa wymaga, żeby GPU czytało pamięć gry bezpośrednio (D3D12 na UMA na to pozwala). To duża zmiana w warstwie GPU.
@@ -103,3 +122,4 @@ Wnioski:
 - Samochody bywają całe czarne: vodka pomija na tym iGPU shader szyb samochodowych (`LARP_AMD_GLASS_PREPASS`), bo na części kart AMD zawiesza kompilację.
 - Pod stałym obciążeniem GPU traci ok. 35% zegara.
 - Cache sterownika AMD (`DxcCache`) urósł do 12 GB po pre-cache `full`. Trybu `full` nie używać.
+- Dysk z grą (E:, LEXAR) raz zniknął na chwilę przed startem (`os error 433`). Jeśli to karta SD albo dysk USB, rozłączenie w trakcie gry ją wyłączy: warto wyłączyć dla niego oszczędzanie energii.
