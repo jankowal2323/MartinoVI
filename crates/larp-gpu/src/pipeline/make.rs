@@ -1718,6 +1718,53 @@ pub(crate) fn created(p: Pending) -> Arc<Pending> {
     p
 }
 
+/// Whether lazy selection keeps compute-only records ([`replay_played`]).
+static OFFLINE_COMPUTE: AtomicBool = AtomicBool::new(false);
+
+/// `LARP_PIPELINE_MEMORY_GATE=commit`: the bulk compile is throttled by the
+/// commit headroom alone (RAM plus pagefile), as larp-amd does, instead of
+/// the lower of commit and free physical RAM, and the worker count is not
+/// fitted to free physical RAM at the start. On a 16 GB handheld (Legion
+/// Go, Z1 Extreme) the title leaves under 1 GB of physical RAM free at its
+/// menu with ~9 GB of commit headroom, which held the compile at one worker
+/// (21 pipelines a minute); Windows pages the excess to the NVMe instead.
+/// Default (`both`): the lower of the two.
+pub(crate) fn commit_only_gate() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        std::env::var("LARP_PIPELINE_MEMORY_GATE").is_ok_and(|v| v.trim().eq_ignore_ascii_case("commit"))
+    })
+}
+
+/// The headroom the bulk compile goes by ([`commit_only_gate`]).
+pub(crate) fn gated_headroom(commit: u64, phys: u64) -> u64 {
+    if commit_only_gate() { commit } else { commit.min(phys) }
+}
+
+/// Offline (`larp prepare-shaders --prepare-mode played`): makes the
+/// pipelines earlier runs drew (the drawn and quad history of
+/// `super::created`) from the list of the title's creations, by the path a
+/// lazy run's startup replay takes (`LARP_LAZY_DRAWN_REPLAY`), and waits
+/// until every one is made. Their blobs go to the pipeline cache under the
+/// names a run looks them up by, so the run's own creation of them loads a
+/// blob instead of compiling. The per-shader checks of `balanced` and
+/// `full` only warm the driver's cache, which a run's creation of the
+/// title's real state did not hit on a Radeon 780M (21 pipelines a minute
+/// at the menu of a 16 GB handheld). Returns (made, ms).
+pub(crate) fn replay_played() -> (u64, u64) {
+    let began = Instant::now();
+    let before = FINISHED.load(Ordering::Relaxed);
+    // `listed` holds LISTING from before it returns until its thread has
+    // queued the last record.
+    OFFLINE_COMPUTE.store(true, Ordering::Relaxed);
+    listed(true, true, Predictions::default());
+    while phases_pending(&LISTING, &WAITING) {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    set_worker_phase(&HOLD, false);
+    (FINISHED.load(Ordering::Relaxed) - before, began.elapsed().as_millis() as u64)
+}
+
 /// Quad history names the recorded stages. A shared shader keeps the stage
 /// it was first resolved under, which can differ from this record's stage.
 /// Reuse the completed key only for identical inputs (mlmarcus, LarpCity #2905).
@@ -1747,8 +1794,13 @@ fn select_lazy(
 ) {
     let mut cuts = 0;
     list.retain(|record| {
-        if record.shaders.is_empty() || matches!(record.shaders.as_slice(), [only] if only.0 == "compute") {
+        if record.shaders.is_empty() {
             return false;
+        }
+        if matches!(record.shaders.as_slice(), [only] if only.0 == "compute") {
+            // Offline (`replay_played`) a lazy run's startup queues every
+            // compute pipeline the title creates: make them all.
+            return OFFLINE_COMPUTE.load(Ordering::Relaxed);
         }
         if history.is_some() || !siblings.is_empty() {
             let key = record.key();
@@ -2460,7 +2512,7 @@ impl Queue {
         if let Some(sample) = available {
             self.tighter = super::MemoryLimit::tighter(sample);
         }
-        let headroom = available.map(|(commit, phys)| commit.min(phys));
+        let headroom = available.map(|(commit, phys)| gated_headroom(commit, phys));
         let next = self.bulk_limit.update(headroom);
         if next != self.bulk_limit {
             self.bulk_limit = next;
@@ -2970,7 +3022,7 @@ fn worker_plan(
     recover: bool,
 ) -> WorkerPlan {
     let limits = worker_limits(logical, ram_gib, asked, amd);
-    let (steady, initial) = if asked.is_some() { limits } else { fit_to_free_ram(limits, avail_phys) };
+    let (steady, initial) = if asked.is_some() || commit_only_gate() { limits } else { fit_to_free_ram(limits, avail_phys) };
     WorkerPlan {
         // Never let reserve threads raise the retirement threshold.
         steady: in_world.map_or(steady, |n| n.clamp(1, initial.max(1))),

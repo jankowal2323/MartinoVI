@@ -1407,7 +1407,7 @@ pub fn compile_budget(max: usize) -> (usize, Option<MemoryLimit>) {
 }
 
 fn budget_for(max: usize, sample: Option<(u64, u64)>) -> (usize, Option<MemoryLimit>) {
-    let slots = make::effective_compile_slots(max, sample.map(|(c, p)| c.min(p)));
+    let slots = make::effective_compile_slots(max, sample.map(|(c, p)| make::gated_headroom(c, p)));
     (slots, sample.filter(|_| slots < max).map(MemoryLimit::tighter))
 }
 
@@ -1504,6 +1504,15 @@ pub(crate) fn prepare_host() {
 pub fn save_pipeline_cache() {
     blobs::end();
     blobs::save_created();
+}
+
+/// Offline: makes the pipelines earlier runs drew, as a run makes them,
+/// and keeps their blobs (`make::replay_played`). Returns (made, ms).
+pub fn replay_played() -> (u64, u64) {
+    let done = make::replay_played();
+    blobs::drain();
+    blobs::save_created();
+    done
 }
 
 /// The diagnostics report's line of the pipeline blobs (`blobs::report`).

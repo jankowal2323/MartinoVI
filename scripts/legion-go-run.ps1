@@ -40,6 +40,10 @@ $env:LARP_TEXTURE_DETAIL = $TextureDetail
 $env:LARP_PERF_OVERLAY = 'simple'
 $env:LARP_FRAMETIME_LOG = $Log
 $env:LARP_LAZY_PIPELINES = if ($FullPipelineReplay) { '0' } else { '1' }
+# Free physical RAM sits under 1 GB at the menu on 16 GB: gate the compile by
+# commit headroom only (as larp-amd does) and use AMD's maximum of 8 workers.
+$env:LARP_PIPELINE_MEMORY_GATE = 'commit'
+$env:LARP_PIPELINE_WORKERS = '8'
 # NVIDIA-only paths stay off on the handheld.
 $env:LARP_FRAME_GENERATION = 'off'
 $env:LARP_REFLEX = 'off'

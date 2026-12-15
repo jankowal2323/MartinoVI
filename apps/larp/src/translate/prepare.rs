@@ -22,6 +22,10 @@ pub enum PrepareMode {
     Balanced,
     /// Request a host pipeline for every successfully translated shader.
     Full,
+    /// Make the pipelines earlier runs drew exactly as a run makes them,
+    /// and keep their blobs for the next start: no compiling at the menu
+    /// for what was played before. Needs a run's pipeline history.
+    Played,
 }
 
 impl PrepareMode {
@@ -30,6 +34,8 @@ impl PrepareMode {
             Self::Fast => false,
             Self::Balanced => matches!(stage, HwStage::Cs) || drawn,
             Self::Full => true,
+            // The real pipelines are made after translation (`replay_played`).
+            Self::Played => false,
         }
     }
 
@@ -583,6 +589,10 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
     );
     for line in s.skipped_reasons.lines() {
         println!("{line}");
+    }
+    if mode == PrepareMode::Played {
+        let (made, ms) = larp_gpu::pipeline::replay_played();
+        println!("played       {made} pipelines of earlier runs made and kept in {ms} ms");
     }
     // A usable shader in this process is not a warm entry for the next
     // launch. Finish all work and preserve the summary before failing.

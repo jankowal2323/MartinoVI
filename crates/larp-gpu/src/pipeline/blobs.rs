@@ -1255,6 +1255,18 @@ fn request_save() {
     send(Job::Created);
 }
 
+/// Offline: waits, without the end's 2 s limit, until the writers' queue
+/// is written (`super::make::replay_played`), then says the counts.
+pub(crate) fn drain() {
+    let (lock, done) = &FLUSH;
+    let mut held = lock.lock().unwrap_or_else(|e| e.into_inner());
+    while COUNTS.queue.load(Acquire) > 0 {
+        held = done.wait_timeout(held, Duration::from_millis(200)).unwrap_or_else(|e| e.into_inner()).0;
+    }
+    drop(held);
+    say("offline replay");
+}
+
 /// At the end (`end_title`): waits up to 2 s for the
 /// writer's queue to be written, then says the counts.
 pub(crate) fn end() {
