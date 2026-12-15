@@ -24,6 +24,13 @@ param(
     # 1.0.2.1). On a 16 GB handheld that runs at 2 workers for hours, so the
     # profile compiles on first use instead (LARP_LAZY_PIPELINES=1).
     [switch]$FullPipelineReplay,
+    # Hardware ray tracing off (LARP_RT=off): rays trace an empty structure.
+    [switch]$NoRayTracing,
+    # D3D12 device-removed data (breadcrumbs, page faults) for a GPU hang.
+    [switch]$Dred,
+    # Layer and title memory targets (vodka run --card-budget / --stream-budget), MB.
+    [int]$CardBudget = 0,
+    [int]$StreamBudget = 0,
     [string]$Exe = (Join-Path $PSScriptRoot '..\vodka.exe')
 )
 $ErrorActionPreference = 'Stop'
@@ -44,6 +51,8 @@ $env:LARP_LAZY_PIPELINES = if ($FullPipelineReplay) { '0' } else { '1' }
 # commit headroom only (as larp-amd does) and use AMD's maximum of 8 workers.
 $env:LARP_PIPELINE_MEMORY_GATE = 'commit'
 $env:LARP_PIPELINE_WORKERS = '8'
+if ($NoRayTracing) { $env:LARP_RT = 'off' } else { Remove-Item Env:LARP_RT -ErrorAction SilentlyContinue }
+if ($Dred) { $env:LARP_D3D12_DRED = '1' } else { Remove-Item Env:LARP_D3D12_DRED -ErrorAction SilentlyContinue }
 # NVIDIA-only paths stay off on the handheld.
 $env:LARP_FRAME_GENERATION = 'off'
 $env:LARP_REFLEX = 'off'
@@ -63,7 +72,11 @@ Write-Host "VODKA Legion Go: $Profile/30, FSR $Fsr ($Mode), textures $TextureDet
 Write-Host "frame log: $Log"
 $console = [IO.Path]::ChangeExtension($Log, '.log')
 Write-Host "console log: $console"
-$p = Start-Process -FilePath $Exe -ArgumentList @('run', "`"$Game`"", '--execute', '--console', 'series-s', '--', '-skipToIIS') `
+$runArgs = @('run', "`"$Game`"", '--execute', '--console', 'series-s')
+if ($CardBudget -gt 0) { $runArgs += @('--card-budget', "$CardBudget") }
+if ($StreamBudget -gt 0) { $runArgs += @('--stream-budget', "$StreamBudget") }
+$runArgs += @('--', '-skipToIIS')
+$p = Start-Process -FilePath $Exe -ArgumentList $runArgs `
     -PassThru -NoNewWindow -RedirectStandardOutput $console -RedirectStandardError "$console.err"
 if ($Seconds -gt 0) {
     if (-not $p.WaitForExit($Seconds * 1000)) { Stop-Process -Id $p.Id }
