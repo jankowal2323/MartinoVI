@@ -229,7 +229,7 @@ fn say(name: &str, result: std::result::Result<String, String>) -> bool {
     }
 }
 
-const TESTS: &[&str] = &["placed", "tiles", "tiles-cross", "write", "speed", "speed-tiles", "address", "big", "big-reserved"];
+const TESTS: &[&str] = &["placed", "tiles", "tiles-cross", "write", "speed", "speed-tiles", "address", "big", "big-reserved", "blocks"];
 
 /// Physical memory free now, MiB.
 fn free_mib() -> u64 {
@@ -257,6 +257,74 @@ fn main() -> Result<()> {
             "UMA={} cache-coherent UMA={} resource heap tier={} tiled resources tier={}",
             arch.UMA.as_bool(), arch.CacheCoherentUMA.as_bool(), options.ResourceHeapTier.0, options.TiledResourcesTier.0
         );
+    }
+
+    if test == "blocks" {
+        // The streaming arena's blocks as allocations of their own, each a
+        // heap with a buffer placed over it: what does making and freeing
+        // them cost, in time and in memory? (Plain VirtualAlloc blocks: a
+        // placeholder carved out of the arena's reservation is an
+        // allocation of its own too.)
+        for (kib, n) in [(64usize, 2000usize), (256, 1000), (1024, 300), (4096, 64)] {
+            let bytes = kib << 10;
+            let before = free_mib();
+            let mut blocks = Vec::with_capacity(n);
+            let mut open_ms = Vec::with_capacity(n);
+            let mut failed = None;
+            for i in 0..n {
+                let memory = unsafe { VirtualAlloc(None, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) };
+                if memory.is_null() {
+                    failed = Some(format!("VirtualAlloc {i}"));
+                    break;
+                }
+                // The loader's bytes: every page touched.
+                unsafe { std::ptr::write_bytes(memory as *mut u8, (i & 0xff) as u8, bytes) };
+                let t = std::time::Instant::now();
+                let made = (|| -> Result<(ID3D12Heap, ID3D12Resource)> {
+                    let heap: ID3D12Heap = unsafe { gpu.device.cast::<ID3D12Device3>()?.OpenExistingHeapFromAddress(memory)? };
+                    let buffer = gpu.placed(&heap, 0, bytes as u64)?;
+                    Ok((heap, buffer))
+                })();
+                open_ms.push(t.elapsed().as_secs_f64() * 1000.0);
+                match made {
+                    Ok(made) => blocks.push((memory, made)),
+                    Err(e) => {
+                        failed = Some(format!("block {i}: {e}"));
+                        unsafe { let _ = VirtualFree(memory, 0, MEM_RELEASE); }
+                        break;
+                    }
+                }
+            }
+            // One GPU read of the last block, to have it resident.
+            let read_ok = blocks.last().map(|(m, (_, b))| {
+                gpu.read(b, bytes as u64).map(|r| r.iter().all(|&x| x == ((blocks.len() - 1) & 0xff) as u8)).unwrap_or(false)
+                    && !m.is_null()
+            });
+            let held = free_mib();
+            let t = std::time::Instant::now();
+            let count = blocks.len();
+            for (memory, made) in blocks.drain(..) {
+                drop(made);
+                unsafe { let _ = VirtualFree(memory, 0, MEM_RELEASE); }
+            }
+            let free_ms = t.elapsed().as_secs_f64() * 1000.0;
+            open_ms.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            let mean = open_ms.iter().sum::<f64>() / open_ms.len().max(1) as f64;
+            let p99 = open_ms.get(open_ms.len() * 99 / 100).copied().unwrap_or(0.0);
+            let max = open_ms.last().copied().unwrap_or(0.0);
+            say(
+                &format!("blocks of {kib} KiB"),
+                match failed {
+                    Some(why) => Err(format!("{why} after {count}")),
+                    None => Ok(format!(
+                        "{count} blocks ({} MiB): heap and buffer {mean:.3} ms mean, p99 {p99:.3}, max {max:.3}; \
+                         free RAM {before} -> {held} MiB with them ({} MiB of blocks); freeing all {free_ms:.1} ms; GPU read {}",
+                        (count * bytes) >> 20, (count * bytes) >> 20, if read_ok == Some(true) { "ok" } else { "FAILED" }
+                    )),
+                },
+            );
+        }
+        return Ok(());
     }
 
     if test == "big" || test == "big-reserved" {
