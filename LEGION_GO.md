@@ -146,6 +146,14 @@ A/B na tej samej trasie, 70 s jazdy w świecie, tiled, FSR 4, dystans 70%:
 - To po jednym przebiegu każdego wariantu: różnice w 1% low i w przycięciach mieszczą się w szumie.
 - Czytanie pamięci gry przez GPU bez kopii (zamiast pul Copies i Geometry) nie działa na tym sterowniku: kafelki zamapowane na stertę z istniejącej pamięci (sekcji albo `VirtualAlloc`) zawieszają GPU (`tools/umaprobe`, testy `tiles`, `tiles-address`).
 
+### Gdzie idzie czas klatki w świecie (16.12.2026, przebieg M)
+
+`LARP_CARD_TIMES=1` (czas GPU według tego, co się wykonało, znaczniki czasu D3D12) i liczniki Windows „GPU Engine” co sekundę. 720p, FSR 4 Quality (render 848×480), RT włączony, dystans 70%, ok. 70 s jazdy.
+
+- Klatka trwa 69–78 ms (12,7–14,6 FPS). **Kolejka graficzna GPU jest zajęta 68–76 ms na klatkę**, a licznik Windows pokazuje 95–98% zajętości silnika 3D. Gra jest ograniczona przez GPU, nie przez procesor ani pamięć.
+- Czas rozkłada się na ok. 1500 rodzajów pracy: najcięższa pojedyncza praca (compute, raz na klatkę, prawdopodobnie FSR 4) to 6,7 ms; jedno pełnoekranowe rysowanie 3,2–3,8 ms; budowa struktur RT 1,5–2,4 ms; przerwy między listami i oczekiwanie zgłoszeń ok. 5–7 ms. Reszta to setki małych rysowań i dyspozycji po 0,4–1,5 ms.
+- **Do stałych 30 FPS potrzeba ok. 2,2× mniej pracy GPU.** Pojedyncze ustawienie tego nie da: FSR 3.1 zamiast 4 oszczędza ok. 4 ms, niższa rozdzielczość renderu tylko część pracy zależnej od pikseli. 30 FPS w otwartym świecie przy 720p z FSR 4 na Radeonie 780M nie jest osiągalne w obecnym stanie warstwy.
+
 ## Znane problemy i ryzyka
 
 - **Pamięć to główna blokada.** Na APU GPU i CPU dzielą jeden RAM, a vodka trzyma osobne kopie pamięci gry dla GPU (pula Copies, sterta gry). Realna poprawa wymaga, żeby GPU czytało pamięć gry bezpośrednio (D3D12 na UMA na to pozwala). To duża zmiana w warstwie GPU.
