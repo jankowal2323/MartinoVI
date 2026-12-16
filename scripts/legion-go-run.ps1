@@ -46,6 +46,11 @@ param(
     # 1024 and 4: the same FPS and about 250 MB less commit on the Legion Go
     # (A/B, LEGION_GO.md).
     [int]$PiecesChunkKb = 1024,
+    # The three programs of the title's ground lighting (GTA VI 1.0.2.1) run
+    # every other frame (LARP_HALF_RATE_PIPELINES): 35-45 ms of GPU work a
+    # frame in the evening becomes about 25, with no visible change
+    # (LEGION_GO.md). This switch runs them every frame.
+    [switch]$FullRateLighting,
     [int]$CopySlabMb = 4,
     # Layer and title memory targets (vodka run --card-budget / --stream-budget), MB.
     [int]$CardBudget = 0,
@@ -81,6 +86,7 @@ if ($NoRayTracing) { $env:LARP_RT = 'off' } else { Remove-Item Env:LARP_RT -Erro
 if ($Dred) { $env:LARP_D3D12_DRED = '1' } else { Remove-Item Env:LARP_D3D12_DRED -ErrorAction SilentlyContinue }
 if ($PiecesChunkKb -gt 0) { $env:LARP_PIECES_CHUNK_KB = "$PiecesChunkKb" } else { Remove-Item Env:LARP_PIECES_CHUNK_KB -ErrorAction SilentlyContinue }
 if ($CopySlabMb -gt 0) { $env:LARP_COPY_SLAB_MB = "$CopySlabMb" } else { Remove-Item Env:LARP_COPY_SLAB_MB -ErrorAction SilentlyContinue }
+if ($FullRateLighting) { Remove-Item Env:LARP_HALF_RATE_PIPELINES -ErrorAction SilentlyContinue } else { $env:LARP_HALF_RATE_PIPELINES = 'a53a7977fe762268,2fe078146e7045ff,5a51983c7d66607b' }
 if ($NoAliasTiled) { Remove-Item Env:LARP_ALIAS_TILED -ErrorAction SilentlyContinue } else { $env:LARP_ALIAS_TILED = 'force' }
 # NVIDIA-only paths stay off on the handheld.
 $env:LARP_FRAME_GENERATION = 'off'
@@ -112,7 +118,7 @@ if ($Fsr -eq 'off') {
     }
 }
 
-Write-Host "MartinoVI Legion Go: $Profile/30, FSR $Fsr ($Mode), textures $TextureDetail, draw $DrawScale%, crowd $CrowdDensity%, traffic $TrafficDensity%, render targets $(if ($NoAliasTiled) { 'placed' } else { 'tiled' }), geometry chunk $(if ($PiecesChunkKb -gt 0) { "$PiecesChunkKb KiB" } else { 'default' }), copy heaps $(if ($CopySlabMb -gt 0) { "$CopySlabMb MiB" } else { 'default' })"
+Write-Host "MartinoVI Legion Go: $Profile/30, FSR $Fsr ($Mode), textures $TextureDetail, draw $DrawScale%, crowd $CrowdDensity%, traffic $TrafficDensity%, render targets $(if ($NoAliasTiled) { 'placed' } else { 'tiled' }), geometry chunk $(if ($PiecesChunkKb -gt 0) { "$PiecesChunkKb KiB" } else { 'default' }), copy heaps $(if ($CopySlabMb -gt 0) { "$CopySlabMb MiB" } else { 'default' }), ground lighting $(if ($FullRateLighting) { 'every frame' } else { 'every other frame' })"
 Write-Host "frame log: $Log"
 $console = [IO.Path]::ChangeExtension($Log, '.log')
 Write-Host "console log: $console"

@@ -390,6 +390,13 @@ pub(super) fn build(
     if std::env::var_os("LARP_COPY_SLAB_MB").is_none() {
         child.env("LARP_COPY_SLAB_MB", "4");
     }
+    // The three programs of the title's ground lighting run every other
+    // frame: in the evening they take 35-45 ms of the 780M's frame, about
+    // 25 at half rate, with no visible change (LEGION_GO.md). Not managed:
+    // an empty `LARP_HALF_RATE_PIPELINES` a user set runs them every frame.
+    if std::env::var_os("LARP_HALF_RATE_PIPELINES").is_none() {
+        child.env("LARP_HALF_RATE_PIPELINES", "a53a7977fe762268,2fe078146e7045ff,5a51983c7d66607b");
+    }
     // Auto inherits both overrides, including a disabled HID reader. Native
     // wins over SDL in the runtime, so reset that preference when requesting
     // SDL. Auto mode still allows HID fallback if SDL cannot open the pad.

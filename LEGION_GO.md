@@ -154,6 +154,22 @@ A/B na tej samej trasie, 70 s jazdy w świecie, tiled, FSR 4, dystans 70%:
 - Czas rozkłada się na ok. 1500 rodzajów pracy: najcięższa pojedyncza praca (compute, raz na klatkę, prawdopodobnie FSR 4) to 6,7 ms; jedno pełnoekranowe rysowanie 3,2–3,8 ms; budowa struktur RT 1,5–2,4 ms; przerwy między listami i oczekiwanie zgłoszeń ok. 5–7 ms. Reszta to setki małych rysowań i dyspozycji po 0,4–1,5 ms.
 - **Do stałych 30 FPS potrzeba ok. 2,2× mniej pracy GPU.** Pojedyncze ustawienie tego nie da: FSR 3.1 zamiast 4 oszczędza ok. 4 ms, niższa rozdzielczość renderu tylko część pracy zależnej od pikseli. 30 FPS w otwartym świecie przy 720p z FSR 4 na Radeonie 780M nie jest osiągalne w obecnym stanie warstwy.
 
+### Oświetlenie ziemi co drugą klatkę (16.12.2026)
+
+Pomiar czasu GPU w kilku przebiegach (`LARP_CARD_TIMES=1`) pokazał trzy programy compute gry (`a53a7977fe762268`, `2fe078146e7045ff`, `5a51983c7d66607b`), których koszt zależy od sceny: w dzień 2–4 ms na klatkę, wieczorem **35–50 ms**, czyli ok. 40% pracy GPU. To one odpowiadają za spadek FPS „im dłużej gram”: w grze zmienia się pora dnia, a nie kończy się pamięć. Ich pominięcie (`LARP_SKIP_PIPELINES`) daje czarną ziemię: liczą jej oświetlenie.
+
+Nowy przełącznik `LARP_HALF_RATE_PIPELINES=<hash>,...` uruchamia wybrane programy co drugą klatkę, a pomiędzy zostaje ich wynik z poprzedniej. Skrypt i launcher ustawiają go domyślnie dla tych trzech programów; `-FullRateLighting` w skrypcie (albo pusta zmienna) przywraca każdą klatkę.
+
+| Ten sam fragment (wieczór, FSR 4 Quality, dystans 70%) | Każda klatka (T) | Co druga klatka (V) |
+|---|---|---|
+| Trzy programy oświetlenia ziemi | 35–45 ms/klatkę | ok. 25 ms/klatkę |
+| Kolejka graficzna GPU | 110–125 ms/klatkę | ok. 95 ms/klatkę |
+| FPS w świecie | 7–9 | 10–12 |
+
+Gracz nie widział migania ani smużenia ziemi. Hashe dotyczą wersji 1.0.2.1 gry.
+
+Inne sprawdzone w tej sesji, bez zysku FPS: `LARP_SUBMIT_AHEAD=1`, sterty kart 32 MB z zapasem tekstur 128 MB (−0,3 GB pamięci GPU), czyszczenie pul poleceń, tryb mocy 30 W (+ok. 2 FPS, przegrzewanie), generacja klatek (odrzucona przez gracza z powodu opóźnienia). Dane tekstur gry nie są zdublowane w RAM: Windows już je oddaje.
+
 ## Znane problemy i ryzyka
 
 - **Pamięć to główna blokada.** Na APU GPU i CPU dzielą jeden RAM, a vodka trzyma osobne kopie pamięci gry dla GPU (pula Copies, sterta gry). Realna poprawa wymaga, żeby GPU czytało pamięć gry bezpośrednio (D3D12 na UMA na to pozwala). To duża zmiana w warstwie GPU.
