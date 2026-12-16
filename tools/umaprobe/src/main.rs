@@ -26,6 +26,7 @@ use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::Win32::Graphics::Dxgi::*;
 use windows::Win32::System::Memory::*;
+use windows::Win32::System::SystemInformation::*;
 use windows::Win32::System::Threading::*;
 use windows::core::*;
 
@@ -228,7 +229,14 @@ fn say(name: &str, result: std::result::Result<String, String>) -> bool {
     }
 }
 
-const TESTS: &[&str] = &["placed", "tiles", "tiles-cross", "write", "speed", "speed-tiles", "address"];
+const TESTS: &[&str] = &["placed", "tiles", "tiles-cross", "write", "speed", "speed-tiles", "address", "big", "big-reserved"];
+
+/// Physical memory free now, MiB.
+fn free_mib() -> u64 {
+    let mut status = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+    unsafe { GlobalMemoryStatusEx(&mut status).ok() };
+    status.ullAvailPhys >> 20
+}
 
 /// `umaprobe <test> [MiB]`, one test per process: a test that hangs the GPU
 /// leaves the device removed for every test after it.
@@ -249,6 +257,36 @@ fn main() -> Result<()> {
             "UMA={} cache-coherent UMA={} resource heap tier={} tiled resources tier={}",
             arch.UMA.as_bool(), arch.CacheCoherentUMA.as_bool(), options.ResourceHeapTier.0, options.TiledResourcesTier.0
         );
+    }
+
+    if test == "big" || test == "big-reserved" {
+        // Does a heap over a section as large as the title's (6.1 GiB at a
+        // time) take the section's memory when opened or first used? The
+        // section's pages are not touched: pagefile-backed, they take no
+        // memory until they are.
+        let size = copy_mib << 20;
+        let kind = if test == "big" { SEC_COMMIT } else { SEC_RESERVE };
+        let before = free_mib();
+        let section = unsafe {
+            CreateFileMappingW(INVALID_HANDLE_VALUE, None, PAGE_READWRITE | kind, (size as u64 >> 32) as u32, size as u32, PCWSTR::null())?
+        };
+        let made = free_mib();
+        let r = (|| -> std::result::Result<String, String> {
+            let heap: ID3D12Heap = unsafe { gpu.device.cast::<ID3D12Device3>().map_err(|e| e.to_string())?.OpenExistingHeapFromFileMapping(section) }
+                .map_err(|e| format!("opening: {e}"))?;
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            let opened = free_mib();
+            let b = gpu.placed(&heap, 0, PAGE as u64).map_err(|e| format!("placing: {e}"))?;
+            let _ = gpu.read(&b, PAGE as u64).map_err(|e| format!("reading: {e}"))?;
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            let used = free_mib();
+            Ok(format!(
+                "{copy_mib} MiB section: free RAM {before} MiB before, {made} made, {opened} with the heap open, {used} after a GPU read of one page"
+            ))
+        })();
+        say(&test, r);
+        unsafe { let _ = CloseHandle(section); }
+        return Ok(());
     }
 
     if test == "address" {

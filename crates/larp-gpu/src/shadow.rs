@@ -4083,6 +4083,65 @@ struct Entry<S = Arc<Shadow>> {
     object: Option<Arc<crate::bufobj::Object>>,
 }
 
+/// `LARP_UMA_CENSUS=1`, at each card memory summary: of the title buffers
+/// that have a host copy, how many bytes lie over title memory that is one
+/// run of one section's pages (which a GPU sharing the system's memory can
+/// read in place through a buffer placed in a heap opened from that
+/// section, `tools/umaprobe`), over scattered or partly mapped pages, or
+/// over memory that is no section's (the host heap). Each range once.
+pub(crate) fn direct_census() {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if !*ON.get_or_init(|| std::env::var("LARP_UMA_CENSUS").is_ok_and(|v| v.trim() == "1")) {
+        return;
+    }
+    let mut ranges: Vec<(u64, u64, bool)> = buffers()
+        .iter()
+        .filter_map(|(&(start, _), e)| e.shadow.as_ref().map(|s| (start, e.end, s.pieces)))
+        .collect();
+    ranges.sort_unstable();
+    ranges.dedup_by_key(|r| (r.0, r.1));
+    // [one run, scattered, partly mapped, no section's, busy], bytes and buffers;
+    // the pieces (streamed buffers) apart.
+    let mut bytes = [[0u64; 5]; 2];
+    let mut count = [[0u64; 5]; 2];
+    for (start, end, pieces) in ranges {
+        let (from, to) = (start as usize, end as usize);
+        if to <= from {
+            continue;
+        }
+        let class = match crate::regions::pool_pages(from & !(PAGE - 1), to) {
+            None => 4,
+            Some(found) => {
+                let wanted = (to.next_multiple_of(PAGE) - (from & !(PAGE - 1))) / PAGE;
+                if found.is_empty() {
+                    3
+                } else if found.len() < wanted {
+                    2
+                } else {
+                    let run = found.windows(2).all(|w| {
+                        w[1].0 == w[0].0 + PAGE && w[1].1[0] == w[0].1[0] && w[1].1[1] == w[0].1[1] + 1
+                    });
+                    if run { 0 } else { 1 }
+                }
+            }
+        };
+        let side = usize::from(pieces);
+        bytes[side][class] += end - start;
+        count[side][class] += 1;
+    }
+    let mb = |b: u64| b >> 20;
+    tracing::info!(
+        run_mb = mb(bytes[0][0]), run = count[0][0],
+        scattered_mb = mb(bytes[0][1]), scattered = count[0][1],
+        partly_mb = mb(bytes[0][2]), partly = count[0][2],
+        no_section_mb = mb(bytes[0][3]), no_section = count[0][3],
+        busy_mb = mb(bytes[0][4]), busy = count[0][4],
+        pieces_run_mb = mb(bytes[1][0]), pieces_scattered_mb = mb(bytes[1][1]), pieces_partly_mb = mb(bytes[1][2]),
+        pieces_no_section_mb = mb(bytes[1][3]), pieces_busy_mb = mb(bytes[1][4]),
+        "uma census: title buffers with host copies, by the pages under them (LARP_UMA_CENSUS)"
+    );
+}
+
 /// Title buffers by (start address, resource), with their copy once made.
 /// Read by every lookup ([`find`]) of every recording thread; written where
 /// an entry is registered, removed or reclassed, or its copy is made or let
