@@ -295,6 +295,26 @@ static COUNTS: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
 
 /// A submission did not send a host list: it was given back with nothing
 /// recorded since (a title list submitted again with no reset).
+/// Allocators alive, and those reset and kept for reuse, by kind.
+pub(crate) fn alive() -> (u64, [usize; 3]) {
+    let free = FREE.lock().unwrap_or_else(|e| e.into_inner());
+    (COUNTS[ALIVE].load(Relaxed), [free[0].len(), free[1].len(), free[2].len()])
+}
+
+/// Drops the allocators reset and kept for reuse (`LARP_ALLOCATOR_TRIM`):
+/// an allocator's memory grows with the largest frame recorded from it and
+/// is not given back at its reset, only when it is released. Those in use
+/// stay; the next frames make what they need again. Returns how many went.
+pub(crate) fn trim() -> usize {
+    let kept: Vec<Arc<Pooled>> = {
+        let mut free = FREE.lock().unwrap_or_else(|e| e.into_inner());
+        free.iter_mut().flat_map(std::mem::take).collect()
+    };
+    let n = kept.len();
+    drop(kept);
+    n
+}
+
 pub(crate) fn skipped() {
     COUNTS[SKIPPED].fetch_add(1, Relaxed);
 }

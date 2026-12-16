@@ -1074,6 +1074,55 @@ impl Registry {
 
 static REGISTRY: Mutex<Option<Registry>> = Mutex::new(None);
 
+/// The title memory the registry's textures were uploaded from: entries,
+/// their bytes, and how many of those bytes lie in physical memory (one
+/// page in 64 KiB asked about), for the pools' use line
+/// (`crate::cardmem`, `LARP_MEMORY_MAP=1`). The host never reads it again
+/// for a view (module comment), only at the entry's next upload event.
+pub(crate) fn title_bytes() -> (u64, u64, u64) {
+    use windows_sys::Win32::System::ProcessStatus::K32QueryWorkingSetEx;
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+    const STEP: u64 = 64 << 10;
+    let ranges: Vec<(u64, u64)> = {
+        let guard = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(r) = guard.as_ref() else { return (0, 0, 0) };
+        r.entries.iter().map(|(a, e)| (*a, e.shape.len)).filter(|&(a, len)| len > 0 && a >= 1 << 16).collect()
+    };
+    let (n, bytes) = (ranges.len() as u64, ranges.iter().map(|r| r.1).sum::<u64>());
+    let mut present = 0u64;
+    let mut asked: Vec<[usize; 2]> = Vec::with_capacity(4096);
+    let mut stands: Vec<u64> = Vec::with_capacity(4096);
+    let mut ask = |asked: &mut Vec<[usize; 2]>, stands: &mut Vec<u64>| {
+        // SAFETY: our own process; `asked` holds that many entries of two
+        // words each, as the call fills them in.
+        let ok = unsafe { K32QueryWorkingSetEx(GetCurrentProcess(), asked.as_mut_ptr().cast(), (asked.len() * 16) as u32) } != 0;
+        if ok {
+            for (a, b) in asked.iter().zip(stands.iter()) {
+                if a[1] & 1 != 0 {
+                    present += b;
+                }
+            }
+        }
+        asked.clear();
+        stands.clear();
+    };
+    for (at, len) in ranges {
+        let mut off = 0;
+        while off < len {
+            asked.push([(at + off) as usize, 0]);
+            stands.push(STEP.min(len - off));
+            if asked.len() == 4096 {
+                ask(&mut asked, &mut stands);
+            }
+            off += STEP;
+        }
+    }
+    if !asked.is_empty() {
+        ask(&mut asked, &mut stands);
+    }
+    (n, bytes, present)
+}
+
 fn with_registry<R>(f: impl FnOnce(&mut Registry) -> R) -> R {
     let mut g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
     f(g.get_or_insert_with(Registry::default))

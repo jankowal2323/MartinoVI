@@ -340,7 +340,10 @@ impl Shader {
                 }
                 // `LARP_SHADER_SAVE=<dir>`: each shader as the title gave it (`.cdxil`) and as
                 // translated (`.dxil`), by the hash crash reports name it with
-                if let Some(dir) = std::env::var_os("LARP_SHADER_SAVE") {
+                // `LARP_SHADER_SAVE_ONLY=<hash>,<hash>`: only those programs.
+                let wanted = std::env::var("LARP_SHADER_SAVE_ONLY")
+                    .map_or(true, |list| list.split(',').any(|h| h.trim().eq_ignore_ascii_case(&self.hash.to_string())));
+                if wanted && let Some(dir) = std::env::var_os("LARP_SHADER_SAVE") {
                     let dir = std::path::PathBuf::from(dir);
                     let _ = std::fs::create_dir_all(&dir);
                     let stem = format!("{}.{}", self.hash, self.stage);
@@ -1039,7 +1042,26 @@ fn skipped_shader(shaders: &[Arc<Shader>]) -> Option<&str> {
 }
 
 pub(crate) fn is_skipped(this: This) -> bool {
-    !this.is_null() && skipped_shader(&pipeline(this).shaders).is_some()
+    !this.is_null() && (skipped_shader(&pipeline(this).shaders).is_some() || half_rate_now(&pipeline(this).shaders))
+}
+
+/// `LARP_HALF_RATE_PIPELINES=<hash>,<hash>`: those programs' draws and
+/// dispatches run every other presented frame only; between, what they
+/// wrote the frame before stays. For costly programs whose results the
+/// title keeps from frame to frame (an experiment: a program whose output
+/// is cleared or consumed each frame shows a flicker).
+fn half_rate_now(shaders: &[Arc<Shader>]) -> bool {
+    static HASHES: OnceLock<Vec<String>> = OnceLock::new();
+    let hashes = HASHES.get_or_init(|| {
+        let list = parse_skip_hashes(&std::env::var("LARP_HALF_RATE_PIPELINES").unwrap_or_default());
+        if !list.is_empty() {
+            tracing::info!(programs = ?list, "LARP_HALF_RATE_PIPELINES: these run every other frame");
+        }
+        list
+    });
+    !hashes.is_empty()
+        && crate::queue::presented() % 2 == 1
+        && shaders.iter().any(|shader| !shader.cull && hashes.contains(&shader.hash))
 }
 
 /// Counts a draw or dispatch of `this` intentionally skipped or dropped

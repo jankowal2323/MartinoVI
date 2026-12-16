@@ -596,11 +596,25 @@ fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64, f: Figures, in
         let [pieces, count, own, large, owns] = crate::pieces::usage();
         let [live, kept, shared_live, shared_kept] = crate::ownedslab::counts();
         let (held, mapped_chunks) = crate::sparse::held(crate::sparse::Class::Geometry);
+        static TRIM: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        let trimmed = if *TRIM.get_or_init(|| std::env::var("LARP_ALLOCATOR_TRIM").is_ok_and(|v| v.trim() == "1")) {
+            crate::allocators::trim()
+        } else {
+            0
+        };
+        let (allocators, kept_allocators) = crate::allocators::alive();
+        static MAP: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if *MAP.get_or_init(|| std::env::var("LARP_MEMORY_MAP").is_ok_and(|v| v.trim() == "1")) {
+            crate::memmap::now();
+            let (entries, bytes, resident) = crate::texevents::title_bytes();
+            tracing::info!(entries, title_mb = bytes >> 20, resident_mb = resident >> 20, "placed textures: the title memory they were uploaded from, and how much of it is in RAM");
+        }
         tracing::info!(
             geometry_pool_mb = mb(pool(crate::hostmem::Pool::Geometry)),
             pieces_mb = mb(pieces), pieces = count, own_pieces_mb = mb(own),
             large_buffers = large, own_buffers = owns,
             sparse_held_mb = mb(held), sparse_mapped_chunks = mapped_chunks,
+            allocators, kept_allocators = ?kept_allocators, allocators_trimmed = trimmed,
             copies_pool_mb = mb(pool(crate::hostmem::Pool::Copies)),
             slab_live_mb = mb(live), slab_kept_mb = mb(kept),
             shared_slab_live_mb = mb(shared_live), shared_slab_kept_mb = mb(shared_kept),
