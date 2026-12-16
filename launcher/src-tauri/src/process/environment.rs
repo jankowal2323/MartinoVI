@@ -373,6 +373,13 @@ pub(super) fn build(
     if launch.gpu_crash_diagnostics {
         child.env("LARP_D3D12_DRED", "1");
     }
+    // The title's render targets in the tiled layout on AMD too: on a
+    // handheld's Radeon 780M their pool takes 404 MB instead of 1235 MB
+    // (LEGION_GO.md). Not managed: a `LARP_ALIAS_TILED` a user set (`0`
+    // for the placed layout) reaches the game unchanged.
+    if std::env::var_os("LARP_ALIAS_TILED").is_none() {
+        child.env("LARP_ALIAS_TILED", "force");
+    }
     // Auto inherits both overrides, including a disabled HID reader. Native
     // wins over SDL in the runtime, so reset that preference when requesting
     // SDL. Auto mode still allows HID fallback if SDL cannot open the pad.

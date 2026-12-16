@@ -50,6 +50,7 @@ fn basic() -> Env {
 fn shared() -> Env {
     let mut env = basic();
     env.extend([
+        ("LARP_ALIAS_TILED", "force"),
         ("LARP_DLSS_PATH", "@/dlss"),
         ("LARP_FSR_PATH", "@/fsr"),
         ("LARP_RT", "hardware"),
