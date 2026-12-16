@@ -1,0 +1,25 @@
+[package]
+name = "umaprobe"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Can the GPU read the title's memory sections directly (heap from a file mapping, tiles over its pages)?"
+
+[dependencies]
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D12",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_System_Memory",
+    "Win32_System_Threading",
+] }
+
+[profile.release]
+debug = 1
+
+# Standalone: not a member of the MartinoVI workspace.
+[workspace]
