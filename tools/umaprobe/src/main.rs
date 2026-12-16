@@ -229,7 +229,7 @@ fn say(name: &str, result: std::result::Result<String, String>) -> bool {
     }
 }
 
-const TESTS: &[&str] = &["placed", "tiles", "tiles-cross", "write", "speed", "speed-tiles", "address", "big", "big-reserved", "blocks"];
+const TESTS: &[&str] = &["placed", "tiles", "tiles-cross", "write", "speed", "speed-tiles", "address", "big", "big-reserved", "blocks", "tiles-address", "tiles-address-cross"];
 
 /// Physical memory free now, MiB.
 fn free_mib() -> u64 {
@@ -257,6 +257,34 @@ fn main() -> Result<()> {
             "UMA={} cache-coherent UMA={} resource heap tier={} tiled resources tier={}",
             arch.UMA.as_bool(), arch.CacheCoherentUMA.as_bool(), options.ResourceHeapTier.0, options.TiledResourcesTier.0
         );
+    }
+
+    if test == "tiles-address" || test == "tiles-address-cross" {
+        // Tiles of a reserved buffer over a heap opened from VirtualAlloc
+        // memory (a streaming block), pages in a scattered order.
+        let r = (|| -> std::result::Result<String, String> {
+            let bytes = 8 * PAGE;
+            let memory = unsafe { VirtualAlloc(None, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) };
+            if memory.is_null() {
+                return Err("VirtualAlloc failed".into());
+            }
+            let words = unsafe { std::slice::from_raw_parts_mut(memory as *mut u32, bytes / 4) };
+            for page in 0..8 {
+                for w in 0..PAGE / 4 {
+                    words[page * PAGE / 4 + w] = pattern(page, w);
+                }
+            }
+            let heap: ID3D12Heap = unsafe { gpu.device.cast::<ID3D12Device3>().map_err(|e| e.to_string())?.OpenExistingHeapFromAddress(memory) }
+                .map_err(|e| format!("opening: {e}"))?;
+            let order = [5usize, 0, 7, 2];
+            let b = gpu.reserved((order.len() * PAGE) as u64, test == "tiles-address-cross").map_err(|e| format!("reserving: {e}"))?;
+            let tiles: Vec<u32> = order.iter().map(|&p| p as u32).collect();
+            gpu.map_tiles(&b, &heap, &tiles);
+            let read = gpu.read(&b, (order.len() * PAGE) as u64).map_err(|e| format!("reading: {e}"))?;
+            holds(&read, &order).map(|()| format!("tiles over pages {order:?} of an address heap read in order"))
+        })();
+        say(&test, r);
+        return Ok(());
     }
 
     if test == "blocks" {
