@@ -678,8 +678,11 @@ fn try_layout(
     // of a reserved texture mapped (3D textures need the third tier).
     let tier = options.TiledResourcesTier.0;
     // (Measured on Windows NVIDIA only: AMD and Wine keep the placed layout
-    // until they are tried, CONTRIBUTING.md Rule 2.)
-    let tiled = alias_tiled() && one_heap && tier >= D3D12_TILED_RESOURCES_TIER_2.0 && !host.is_amd() && !crate::host::on_wine();
+    // until they are tried, CONTRIBUTING.md Rule 2. `LARP_ALIAS_TILED=force`
+    // tries it on AMD: the Legion Go's 780M, where the placed layout held
+    // 1235 MB for the title's 256 MB of pages.)
+    let tiled = alias_tiled() && one_heap && tier >= D3D12_TILED_RESOURCES_TIER_2.0
+        && (!host.is_amd() || alias_tiled_forced()) && !crate::host::on_wine();
     let mut ones: Vec<One> = Vec::new();
     let mut by_page: HashMap<[usize; 2], Vec<usize>> = HashMap::new();
     // Each member's pages, in address order, each once.
@@ -1192,6 +1195,19 @@ fn alias_tiled() -> bool {
             .is_none_or(|v| v.to_str().map(str::trim) != Some("0"));
         if !on {
             tracing::info!("alias pool: tiled layout disabled (LARP_ALIAS_TILED=0); using placed heaps");
+        }
+        on
+    })
+}
+
+/// `LARP_ALIAS_TILED=force`: the tiled layout on AMD too, where it is not
+/// on by default until it is measured there.
+fn alias_tiled_forced() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = std::env::var("LARP_ALIAS_TILED").is_ok_and(|v| v.trim().eq_ignore_ascii_case("force"));
+        if on {
+            tracing::info!("alias pool: tiled layout asked for on any card (LARP_ALIAS_TILED=force)");
         }
         on
     })
