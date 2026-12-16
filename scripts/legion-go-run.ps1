@@ -41,6 +41,10 @@ param(
     # The title's render targets in the old placed layout (1235 MB on the
     # 780M) instead of the tiled one (404 MB, LARP_ALIAS_TILED=force).
     [switch]$NoAliasTiled,
+    # Memory chunk of streamed geometry's buffers, KiB (64-4096; 0 = the
+    # runtime's 4096) and heap of the title-memory copies, MiB (2-16; 0 = 16).
+    [int]$PiecesChunkKb = 0,
+    [int]$CopySlabMb = 0,
     # Layer and title memory targets (vodka run --card-budget / --stream-budget), MB.
     [int]$CardBudget = 0,
     [int]$StreamBudget = 0,
@@ -73,6 +77,8 @@ $env:LARP_PIPELINE_MEMORY_GATE = 'commit'
 $env:LARP_PIPELINE_WORKERS = '8'
 if ($NoRayTracing) { $env:LARP_RT = 'off' } else { Remove-Item Env:LARP_RT -ErrorAction SilentlyContinue }
 if ($Dred) { $env:LARP_D3D12_DRED = '1' } else { Remove-Item Env:LARP_D3D12_DRED -ErrorAction SilentlyContinue }
+if ($PiecesChunkKb -gt 0) { $env:LARP_PIECES_CHUNK_KB = "$PiecesChunkKb" } else { Remove-Item Env:LARP_PIECES_CHUNK_KB -ErrorAction SilentlyContinue }
+if ($CopySlabMb -gt 0) { $env:LARP_COPY_SLAB_MB = "$CopySlabMb" } else { Remove-Item Env:LARP_COPY_SLAB_MB -ErrorAction SilentlyContinue }
 if ($NoAliasTiled) { Remove-Item Env:LARP_ALIAS_TILED -ErrorAction SilentlyContinue } else { $env:LARP_ALIAS_TILED = 'force' }
 # NVIDIA-only paths stay off on the handheld.
 $env:LARP_FRAME_GENERATION = 'off'

@@ -36,12 +36,36 @@ use windows::Win32::Graphics::Direct3D12::{
 
 /// The bytes of a heap.
 const HEAP: u64 = 16 << 20;
-/// The largest copy placed: one heap holds 16 of them at least.
+/// The largest copy placed with heaps of [`HEAP`]: one heap holds 16 of
+/// them at least.
+#[cfg_attr(not(test), allow(dead_code))]
 const LARGEST: u64 = 1 << 20;
 /// A buffer's placement alignment.
 const ALIGN: u64 = 1 << 16;
 /// What the heaps kept may hold past twice the copies alive.
 const SLACK: u64 = 64 << 20;
+
+/// The bytes of a heap this run: [`HEAP`], or `LARP_COPY_SLAB_MB` (2 to 16,
+/// a power of two). A heap is kept while any copy in it lives, and its
+/// ranges are not placed in again: on the Legion Go's Radeon 780M, 16 MiB
+/// heaps kept 448-624 MB for about 410 MB of copies (run J).
+fn heap_bytes() -> u64 {
+    static CHOSEN: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *CHOSEN.get_or_init(|| {
+        let asked = std::env::var("LARP_COPY_SLAB_MB").ok().and_then(|v| v.trim().parse::<u64>().ok());
+        let chosen = asked.map_or(HEAP, |mib| mib.clamp(2, 16).next_power_of_two().min(16) << 20);
+        if asked.is_some() {
+            tracing::info!(heap_mib = chosen >> 20, largest_kib = chosen / 16 >> 10, "host copies: heaps of this size (LARP_COPY_SLAB_MB)");
+        }
+        chosen
+    })
+}
+
+/// The largest copy placed this run: a heap holds 16 of them at least
+/// ([`LARGEST`] with heaps of [`HEAP`]).
+fn largest() -> u64 {
+    heap_bytes() / 16
+}
 
 /// The bytes of copies placed and alive, and of the heaps that hold them
 /// (with the one placed in now).
@@ -64,7 +88,7 @@ struct Book {
 
 impl Drop for Book {
     fn drop(&mut self) {
-        self.counts.kept.fetch_sub(HEAP, Relaxed);
+        self.counts.kept.fetch_sub(heap_bytes(), Relaxed);
     }
 }
 
@@ -87,13 +111,13 @@ impl Drop for Placed {
 fn fit(next: u64, size: u64) -> Option<(u64, u64)> {
     let at = next.checked_next_multiple_of(ALIGN)?;
     let end = at.checked_add(size.checked_next_multiple_of(ALIGN)?)?;
-    (end <= HEAP).then_some((at, end))
+    (end <= heap_bytes()).then_some((at, end))
 }
 
 /// Whether one more heap may be made for a copy of `size` bytes, with
 /// `live` bytes of copies alive and `kept` bytes of heaps kept.
 fn may_grow(live: u64, kept: u64, size: u64) -> bool {
-    kept.saturating_add(HEAP)
+    kept.saturating_add(heap_bytes())
         <= live
             .saturating_add(size)
             .saturating_mul(2)
@@ -132,7 +156,7 @@ impl<H: Clone> Slabs<H> {
     /// for a copy to commit on its own.
     fn place_with_gone(&mut self, size: u64, make: impl FnOnce() -> Option<H>) -> Placing<H> {
         let mut out = Placing { placed: None, gone: None };
-        if size == 0 || size > LARGEST {
+        if size == 0 || size > largest() {
             return out;
         }
         let bytes = size.next_multiple_of(ALIGN);
@@ -157,7 +181,7 @@ impl<H: Clone> Slabs<H> {
         }
         let Some((at, end)) = fit(0, bytes) else { return out };
         let Some(heap) = make() else { return out };
-        counts.kept.fetch_add(HEAP, Relaxed);
+        counts.kept.fetch_add(heap_bytes(), Relaxed);
         let book = Arc::new(Book { counts });
         counts.live.fetch_add(bytes, Relaxed);
         let placed = Placed {
@@ -183,6 +207,18 @@ static SHARED_COUNTS: Counts = Counts {
 };
 static SLABS: Mutex<Slabs<ID3D12Heap>> = Mutex::new(Slabs { counts: &COUNTS, now: None });
 static SHARED: Mutex<Slabs<ID3D12Heap>> = Mutex::new(Slabs { counts: &SHARED_COUNTS, now: None });
+
+/// The owned copies' bytes alive and the heaps that hold them, in the
+/// card's memory and in shared memory: [live, kept, shared live, shared
+/// kept] (for the pools' use line, `crate::cardmem`).
+pub(crate) fn counts() -> [u64; 4] {
+    [
+        COUNTS.live.load(Relaxed),
+        COUNTS.kept.load(Relaxed),
+        SHARED_COUNTS.live.load(Relaxed),
+        SHARED_COUNTS.kept.load(Relaxed),
+    ]
+}
 
 /// Owned-copy slab placement defaults on (VGLALALA, vodka#1634).
 fn enabled() -> bool {
@@ -214,7 +250,7 @@ fn place_owned<H: Clone>(
 /// whose lifetime can extend past the shadow's.
 pub(crate) fn shadow_buffer(size: u64, shared: bool) -> Option<(windows::Win32::Graphics::Direct3D12::ID3D12Resource, Placed)> {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if size == 0 || size > LARGEST || !crate::perf_flags::env_bool(&ON, "LARP_SHADOW_SLABS", "pool small shadow buffers") {
+    if size == 0 || size > largest() || !crate::perf_flags::env_bool(&ON, "LARP_SHADOW_SLABS", "pool small shadow buffers") {
         return None;
     }
     let (heap, offset, placed) = if shared {
@@ -250,7 +286,7 @@ fn make(shared: bool) -> Option<ID3D12Heap> {
     let host = crate::host::host()?;
     let counts = if shared { &SHARED_COUNTS } else { &COUNTS };
     let desc = D3D12_HEAP_DESC {
-        SizeInBytes: HEAP,
+        SizeInBytes: heap_bytes(),
         Properties: properties(shared),
         Alignment: 0,
         Flags: D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS,
@@ -270,7 +306,7 @@ fn make(shared: bool) -> Option<ID3D12Heap> {
     tracing::debug!(
         shared,
         live_mb = counts.live.load(Relaxed) >> 20,
-        kept_mb = (counts.kept.load(Relaxed) + HEAP) >> 20,
+        kept_mb = (counts.kept.load(Relaxed) + heap_bytes()) >> 20,
         "host copies: a heap made for buffer copies"
     );
     Some(heap)

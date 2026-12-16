@@ -585,6 +585,28 @@ fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64, f: Figures, in
         "card memory summary"
     );
     crate::shadow::direct_census();
+    {
+        // What the pools of copies hold against what they take: the
+        // geometry pool maps chunks of the pieces' buffers (`crate::pieces`,
+        // `crate::sparse`), the copies' slabs keep whole heaps.
+        let a = crate::hostmem::now();
+        let pool = |p: crate::hostmem::Pool| {
+            a.largest(crate::hostmem::Place::Card).into_iter().find(|(q, _)| *q == p).map_or(0, |(_, b)| b)
+        };
+        let [pieces, count, own, large, owns] = crate::pieces::usage();
+        let [live, kept, shared_live, shared_kept] = crate::ownedslab::counts();
+        let (held, mapped_chunks) = crate::sparse::held(crate::sparse::Class::Geometry);
+        tracing::info!(
+            geometry_pool_mb = mb(pool(crate::hostmem::Pool::Geometry)),
+            pieces_mb = mb(pieces), pieces = count, own_pieces_mb = mb(own),
+            large_buffers = large, own_buffers = owns,
+            sparse_held_mb = mb(held), sparse_mapped_chunks = mapped_chunks,
+            copies_pool_mb = mb(pool(crate::hostmem::Pool::Copies)),
+            slab_live_mb = mb(live), slab_kept_mb = mb(kept),
+            shared_slab_live_mb = mb(shared_live), shared_slab_kept_mb = mb(shared_kept),
+            "pools' use: bytes held against bytes taken"
+        );
+    }
     #[cfg(feature = "diagnostics")]
     placeline::pressure_log::summary();
 }

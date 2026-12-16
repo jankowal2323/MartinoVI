@@ -134,6 +134,23 @@ const OWN: u64 = LARGE / 2;
 /// then waits for: `Host::copies_behind_tiles`), small against what a
 /// buffer holds.
 const CHUNK: u64 = 4 << 20;
+
+/// The chunk large buffers are made with: [`CHUNK`], or
+/// `LARP_PIECES_CHUNK_KB` (64 to 4096, a power of two, so that it divides
+/// [`LARGE`]). On the Legion
+/// Go's Radeon 780M, 4 MiB chunks held 976-996 MB for 674-809 MB of pieces
+/// (run J): the chunks' unused ends are memory a handheld lacks.
+fn chunk() -> u64 {
+    static CHOSEN: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *CHOSEN.get_or_init(|| {
+        let asked = std::env::var("LARP_PIECES_CHUNK_KB").ok().and_then(|v| v.trim().parse::<u64>().ok());
+        let chosen = asked.map_or(CHUNK, |kib| kib.clamp(64, 4096).next_power_of_two().min(4096) << 10);
+        if asked.is_some() {
+            tracing::info!(chunk_kib = chosen >> 10, "pieces: large buffers get their memory in chunks of this size (LARP_PIECES_CHUNK_KB)");
+        }
+        chosen
+    })
+}
 /// Upload memory is cut from buffers of this size; a request over
 /// [`OWN_UPLOAD`] gets a buffer of its own.
 const UPLOAD: u64 = 32 << 20;
@@ -159,6 +176,28 @@ pub fn open(base: usize, len: usize) {
         slots,
         "pieces: buffers of streamed memory are named by addresses in this range"
     );
+}
+
+/// The pieces' bytes now, for the pools' use line (`crate::cardmem`):
+/// [pieces in large buffers, their count, pieces in buffers of their own,
+/// large buffers, own buffers].
+pub(crate) fn usage() -> [u64; 5] {
+    let guard = state();
+    let Some(s) = guard.as_ref() else { return [0; 5] };
+    let mut out = [0u64; 5];
+    for piece in s.pieces.values() {
+        let own = s.buffers.get(&piece.slot).is_some_and(|b| b.free.is_none());
+        if own {
+            out[2] += piece.len;
+        } else {
+            out[0] += piece.len;
+            out[1] += 1;
+        }
+    }
+    for b in s.buffers.values() {
+        if b.free.is_some() { out[3] += 1 } else { out[4] += 1 }
+    }
+    out
 }
 
 /// The address range could not be reserved: no buffer gets a piece (said).
@@ -397,7 +436,7 @@ impl State {
         let sparse = if large {
             let sparse = crate::sparse::Sparse::new(
                 size,
-                CHUNK,
+                chunk(),
                 windows::Win32::Graphics::Direct3D12::D3D12_RESOURCE_STATE_COMMON,
                 crate::sparse::Class::Geometry,
             );

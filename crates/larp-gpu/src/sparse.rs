@@ -617,6 +617,13 @@ fn update(queue: &ID3D12CommandQueue, ops: &mut [Op]) {
     }
 }
 
+/// Of `class`: bytes with memory (chunks taken or mapped) and chunks mapped,
+/// for the pools' use line (`crate::cardmem`).
+pub(crate) fn held(class: Class) -> (u64, u64) {
+    let i = class as usize;
+    (HELD[i].load(Ordering::Relaxed), MAPPED[i].load(Ordering::Relaxed))
+}
+
 /// A class's counts for the ray-tracing report.
 #[cfg(feature = "diagnostics")]
 pub(crate) struct Counts {
