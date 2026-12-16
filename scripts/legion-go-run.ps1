@@ -43,8 +43,10 @@ param(
     [switch]$NoAliasTiled,
     # Memory chunk of streamed geometry's buffers, KiB (64-4096; 0 = the
     # runtime's 4096) and heap of the title-memory copies, MiB (2-16; 0 = 16).
-    [int]$PiecesChunkKb = 0,
-    [int]$CopySlabMb = 0,
+    # 1024 and 4: the same FPS and about 250 MB less commit on the Legion Go
+    # (A/B, LEGION_GO.md).
+    [int]$PiecesChunkKb = 1024,
+    [int]$CopySlabMb = 4,
     # Layer and title memory targets (vodka run --card-budget / --stream-budget), MB.
     [int]$CardBudget = 0,
     [int]$StreamBudget = 0,
@@ -110,7 +112,7 @@ if ($Fsr -eq 'off') {
     }
 }
 
-Write-Host "MartinoVI Legion Go: $Profile/30, FSR $Fsr ($Mode), textures $TextureDetail, draw $DrawScale%, crowd $CrowdDensity%, traffic $TrafficDensity%, render targets $(if ($NoAliasTiled) { 'placed' } else { 'tiled' })"
+Write-Host "MartinoVI Legion Go: $Profile/30, FSR $Fsr ($Mode), textures $TextureDetail, draw $DrawScale%, crowd $CrowdDensity%, traffic $TrafficDensity%, render targets $(if ($NoAliasTiled) { 'placed' } else { 'tiled' }), geometry chunk $(if ($PiecesChunkKb -gt 0) { "$PiecesChunkKb KiB" } else { 'default' }), copy heaps $(if ($CopySlabMb -gt 0) { "$CopySlabMb MiB" } else { 'default' })"
 Write-Host "frame log: $Log"
 $console = [IO.Path]::ChangeExtension($Log, '.log')
 Write-Host "console log: $console"

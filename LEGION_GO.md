@@ -130,6 +130,22 @@ Gra trzyma swoje bufory obrazu (644 tekstury i bufory) w jednej puli. Na konsoli
 - **Stabilność niepewna:** F zakończył się zawieszeniem GPU (`DEVICE_REMOVED`) po ok. 3 min w świecie. G z DRED grał 5 min bez zawieszenia, więc raport się nie zapisał. Zawieszenie było już wcześniej bez tiled (przebieg 5). Przy następnym zawieszeniu warto mieć włączone `-Dred`.
 - Pozostaje ok. 2 GB pamięci karty spoza pul MartinoVI („named by no pool” w panelu F9). Rośnie z 0,7 GB w menu do 2 GB w świecie razem z liczbą shaderów, więc najpewniej to pamięć sterownika (skompilowane shadery, bufory poleceń), zasoby FSR 4 i bufor ekranu. Nie rozpisane dokładniej.
 
+### Mniejsze porcje pul geometrii i kopii (16.12.2026)
+
+Linia „pools' use” w logu pokazuje, ile pule faktycznie trzymają, a ile zajmują. Z domyślnymi porcjami (geometria po 4 MB, sterty kopii po 16 MB) pula geometrii zajmowała 976–1028 MB na 674–809 MB kawałków, a sterty kopii 448–624 MB na ok. 410 MB kopii. Skrypt i launcher ustawiają teraz domyślnie `LARP_PIECES_CHUNK_KB=1024` i `LARP_COPY_SLAB_MB=4`. W skrypcie `-PiecesChunkKb 0 -CopySlabMb 0` przywraca stare rozmiary.
+
+A/B na tej samej trasie, 70 s jazdy w świecie, tiled, FSR 4, dystans 70%:
+
+| Przebieg | Średni FPS | 1% low | p50 / p99 | Przycięcia >100 ms | Commit (mediana) | VRAM (mediana) |
+|---|---|---|---|---|---|---|
+| A: porcje 4 MB / sterty 16 MB | 12,52 | 5,0 | 78,1 / 120,3 ms | 18 | 16136 MB | 7127 MB |
+| **B: porcje 1 MB / sterty 4 MB** | **12,52** | 4,53 | 78,1 / **101,7 ms** | **9** | **15882 MB** | **7068 MB** |
+
+- FPS bez zmian. Więcej mapowań kafelków (1 MB zamiast 4 MB) nie kosztuje na tym GPU.
+- Puste miejsce w puli geometrii spadło z ok. 344 MB do 22–118 MB.
+- To po jednym przebiegu każdego wariantu: różnice w 1% low i w przycięciach mieszczą się w szumie.
+- Czytanie pamięci gry przez GPU bez kopii (zamiast pul Copies i Geometry) nie działa na tym sterowniku: kafelki zamapowane na stertę z istniejącej pamięci (sekcji albo `VirtualAlloc`) zawieszają GPU (`tools/umaprobe`, testy `tiles`, `tiles-address`).
+
 ## Znane problemy i ryzyka
 
 - **Pamięć to główna blokada.** Na APU GPU i CPU dzielą jeden RAM, a vodka trzyma osobne kopie pamięci gry dla GPU (pula Copies, sterta gry). Realna poprawa wymaga, żeby GPU czytało pamięć gry bezpośrednio (D3D12 na UMA na to pozwala). To duża zmiana w warstwie GPU.
@@ -138,4 +154,4 @@ Gra trzyma swoje bufory obrazu (644 tekstury i bufory) w jednej puli. Na konsoli
 - Samochody bywają całe czarne: vodka pomija na tym iGPU shader szyb samochodowych (`LARP_AMD_GLASS_PREPASS`), bo na części kart AMD zawiesza kompilację.
 - Pod stałym obciążeniem GPU traci ok. 35% zegara.
 - Cache sterownika AMD (`DxcCache`) urósł do 12 GB po pre-cache `full`. Trybu `full` nie używać.
-- Dysk z grą (E:, LEXAR) raz zniknął na chwilę przed startem (`os error 433`). Jeśli to karta SD albo dysk USB, rozłączenie w trakcie gry ją wyłączy: warto wyłączyć dla niego oszczędzanie energii.
+- Dysk z grą (E:, Lexar E300 na USB) kilka razy zniknął na chwilę (`os error 433`, zdarzenie `disk` 51, gra kończy się czarnym ekranem przy wczytywaniu). Plan zasilania wyłączał dyski po 30 s bezczynności. Pomogło ustawienie w bieżącym planie: „Wyłącz dysk twardy po” = Nigdy i wstrzymywanie selektywne USB = Wyłączone (`powercfg`). Po zmianie planu zasilania (np. tryb w Legion Space) trzeba to sprawdzić ponownie.

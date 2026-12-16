@@ -51,6 +51,8 @@ fn shared() -> Env {
     let mut env = basic();
     env.extend([
         ("LARP_ALIAS_TILED", "force"),
+        ("LARP_PIECES_CHUNK_KB", "1024"),
+        ("LARP_COPY_SLAB_MB", "4"),
         ("LARP_DLSS_PATH", "@/dlss"),
         ("LARP_FSR_PATH", "@/fsr"),
         ("LARP_RT", "hardware"),

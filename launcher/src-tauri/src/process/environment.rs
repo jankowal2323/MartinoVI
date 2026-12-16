@@ -380,6 +380,16 @@ pub(super) fn build(
     if std::env::var_os("LARP_ALIAS_TILED").is_none() {
         child.env("LARP_ALIAS_TILED", "force");
     }
+    // Streamed geometry's memory in 1 MiB chunks and the title-memory
+    // copies' heaps of 4 MiB: on the Radeon 780M the same FPS and about
+    // 250 MB less commit than 4 MiB and 16 MiB (LEGION_GO.md). Not managed,
+    // as above: a value a user set reaches the game unchanged.
+    if std::env::var_os("LARP_PIECES_CHUNK_KB").is_none() {
+        child.env("LARP_PIECES_CHUNK_KB", "1024");
+    }
+    if std::env::var_os("LARP_COPY_SLAB_MB").is_none() {
+        child.env("LARP_COPY_SLAB_MB", "4");
+    }
     // Auto inherits both overrides, including a disabled HID reader. Native
     // wins over SDL in the runtime, so reset that preference when requesting
     // SDL. Auto mode still allows HID fallback if SDL cannot open the pad.
