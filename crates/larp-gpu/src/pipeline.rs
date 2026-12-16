@@ -1045,23 +1045,59 @@ pub(crate) fn is_skipped(this: This) -> bool {
     !this.is_null() && (skipped_shader(&pipeline(this).shaders).is_some() || half_rate_now(&pipeline(this).shaders))
 }
 
-/// `LARP_HALF_RATE_PIPELINES=<hash>,<hash>`: those programs' draws and
-/// dispatches run every other presented frame only; between, what they
-/// wrote the frame before stays. For costly programs whose results the
-/// title keeps from frame to frame (an experiment: a program whose output
-/// is cleared or consumed each frame shows a flicker).
+/// `LARP_HALF_RATE_PIPELINES=<hash>[:n],<hash>[:n]`: those programs' draws
+/// and dispatches run on one presented frame in `n` only (2 without `:n`,
+/// at most 8); between, what they wrote before stays. For costly programs
+/// whose results the title keeps from frame to frame (an experiment: a
+/// program whose output is cleared or consumed each frame shows wrong).
 fn half_rate_now(shaders: &[Arc<Shader>]) -> bool {
-    static HASHES: OnceLock<Vec<String>> = OnceLock::new();
-    let hashes = HASHES.get_or_init(|| {
-        let list = parse_skip_hashes(&std::env::var("LARP_HALF_RATE_PIPELINES").unwrap_or_default());
+    static RATES: OnceLock<Vec<(String, u64)>> = OnceLock::new();
+    let rates = RATES.get_or_init(|| {
+        let list = parse_rates(&std::env::var("LARP_HALF_RATE_PIPELINES").unwrap_or_default());
         if !list.is_empty() {
-            tracing::info!(programs = ?list, "LARP_HALF_RATE_PIPELINES: these run every other frame");
+            tracing::info!(programs = ?list, "LARP_HALF_RATE_PIPELINES: these run on one frame in n");
         }
         list
     });
-    !hashes.is_empty()
-        && crate::queue::presented() % 2 == 1
-        && shaders.iter().any(|shader| !shader.cull && hashes.contains(&shader.hash))
+    if rates.is_empty() {
+        return false;
+    }
+    let frame = crate::queue::presented();
+    shaders.iter().any(|shader| {
+        !shader.cull && rates.iter().any(|(hash, n)| *hash == shader.hash && frame % n != 0)
+    })
+}
+
+/// `hash[:n]` entries: 16 hex digits, `n` from 2 to 8 (2 when left out).
+fn parse_rates(value: &str) -> Vec<(String, u64)> {
+    value
+        .split(',')
+        .filter_map(|entry| {
+            let entry = entry.trim();
+            if entry.is_empty() {
+                return None;
+            }
+            let (hash, n) = entry.split_once(':').unwrap_or((entry, "2"));
+            let hash = hash.trim().to_ascii_lowercase();
+            let n = n.trim().parse::<u64>().ok().filter(|n| (2..=8).contains(n));
+            match n {
+                Some(n) if hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_hexdigit()) => Some((hash, n)),
+                _ => {
+                    tracing::warn!(entry, "LARP_HALF_RATE_PIPELINES: expects <16-digit hash>[:2..8], this one is ignored");
+                    None
+                }
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod rate_tests {
+    #[test]
+    fn rates_parse() {
+        let r = super::parse_rates("A53A7977FE762268, 2fe078146e7045ff:3,bad,5a51983c7d66607b:9,");
+        assert_eq!(r, vec![("a53a7977fe762268".to_owned(), 2), ("2fe078146e7045ff".to_owned(), 3)]);
+    }
 }
 
 /// Counts a draw or dispatch of `this` intentionally skipped or dropped

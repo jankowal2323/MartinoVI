@@ -51,6 +51,10 @@ param(
     # frame in the evening becomes about 25, with no visible change
     # (LEGION_GO.md). This switch runs them every frame.
     [switch]$FullRateLighting,
+    # More programs to run every other frame, by hash, comma-separated.
+    [string]$HalfRateExtra = '',
+    # Ground lighting on one frame in this many (2-8).
+    [ValidateRange(2, 8)] [int]$LightingRate = 2,
     [int]$CopySlabMb = 4,
     # Layer and title memory targets (vodka run --card-budget / --stream-budget), MB.
     [int]$CardBudget = 0,
@@ -86,7 +90,7 @@ if ($NoRayTracing) { $env:LARP_RT = 'off' } else { Remove-Item Env:LARP_RT -Erro
 if ($Dred) { $env:LARP_D3D12_DRED = '1' } else { Remove-Item Env:LARP_D3D12_DRED -ErrorAction SilentlyContinue }
 if ($PiecesChunkKb -gt 0) { $env:LARP_PIECES_CHUNK_KB = "$PiecesChunkKb" } else { Remove-Item Env:LARP_PIECES_CHUNK_KB -ErrorAction SilentlyContinue }
 if ($CopySlabMb -gt 0) { $env:LARP_COPY_SLAB_MB = "$CopySlabMb" } else { Remove-Item Env:LARP_COPY_SLAB_MB -ErrorAction SilentlyContinue }
-if ($FullRateLighting) { Remove-Item Env:LARP_HALF_RATE_PIPELINES -ErrorAction SilentlyContinue } else { $env:LARP_HALF_RATE_PIPELINES = 'a53a7977fe762268,2fe078146e7045ff,5a51983c7d66607b' }
+if ($FullRateLighting) { Remove-Item Env:LARP_HALF_RATE_PIPELINES -ErrorAction SilentlyContinue } else { $env:LARP_HALF_RATE_PIPELINES = (('a53a7977fe762268', '2fe078146e7045ff', '5a51983c7d66607b' | ForEach-Object { "$($_):$LightingRate" }) -join ',') + $(if ($HalfRateExtra) { ",$HalfRateExtra" } else { '' }) }
 if ($NoAliasTiled) { Remove-Item Env:LARP_ALIAS_TILED -ErrorAction SilentlyContinue } else { $env:LARP_ALIAS_TILED = 'force' }
 # NVIDIA-only paths stay off on the handheld.
 $env:LARP_FRAME_GENERATION = 'off'
