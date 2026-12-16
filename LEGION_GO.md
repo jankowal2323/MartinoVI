@@ -114,6 +114,22 @@ Okno 120 s od wejścia do świata (ten sam zapis, stanie i jazda; okna wyznaczon
 - FSR 4 kosztuje ok. 12% średniego FPS względem FSR 3.1 przy tych samych ustawieniach, zgodnie z pomiarem w benchmarku (ok. 5 ms wobec 2 ms). Według gracza obraz wygląda o wiele lepiej, a różnicy FPS prawie nie czuć. Przy 720p to rozsądny wybór.
 - Przebieg C (przerwany): przełączenie FSR w F10 w trakcie gry, w świecie, skończyło się brakiem pamięci (`alias pool: could not allocate the shared heap`, potem `E_OUTOFMEMORY` nawet dla buforów 256 B) i wyłączeniem gry. W przebiegu B przełączenie w menu głównym poprzedziło kropki w regularnej siatce na całym obrazie. W C bez przełączania kropek nie było, w D też. Dlatego wersja FSR działa teraz od następnego startu.
 
+### Bufory obrazu gry w trybie tiled (16.12.2026)
+
+Gra trzyma swoje bufory obrazu (644 tekstury i bufory) w jednej puli. Na konsoli mieści je w 256 MB stron, bo bufory z różnych etapów klatki dzielą pamięć. Na 780M MartinoVI układał je w trybie „placed” (każdy bufor to jeden ciągły zakres) i potrzebował **1235 MB**. Tryb „tiled” mapuje bufory kawałkami po 64 KB tak, jak gra mapuje swoje strony. Na AMD był wyłączony jako niezmierzony. `LARP_ALIAS_TILED=force` go włącza, a `legion-go-run.ps1` robi to domyślnie (`-NoAliasTiled` wraca do placed).
+
+- W menu: pula **404 MB** zamiast 1235 MB, pamięć karty gry 1,70 GB zamiast 2,53 GB, wolny RAM 1,48 GB zamiast 0,71 GB.
+- W świecie, okno 120 s jak wyżej (FSR 4, draw 70%, tłum/ruch 75%):
+
+| Przebieg | Bufory obrazu | Średni FPS | Mediana klatki | p99 | 1% low | Klatki >36,7 ms | Pamięć karty (mediana) |
+|---|---|---|---|---|---|---|---|
+| D | placed | 12,1 | 77,4 ms | 214 ms | 2,8 | 97% | 8,0 GB |
+| F | **tiled** | **14,3** | **73,9 ms** | **172 ms** | **4,1** | **75%** | **7,5 GB** |
+| G | tiled + DRED (5 min; DRED kosztuje wydajność) | 12,0 | 81,1 ms | 143 ms | 4,4 | 98% | 7,2 GB |
+
+- **Stabilność niepewna:** F zakończył się zawieszeniem GPU (`DEVICE_REMOVED`) po ok. 3 min w świecie. G z DRED grał 5 min bez zawieszenia, więc raport się nie zapisał. Zawieszenie było już wcześniej bez tiled (przebieg 5). Przy następnym zawieszeniu warto mieć włączone `-Dred`.
+- Pozostaje ok. 2 GB pamięci karty spoza pul MartinoVI („named by no pool” w panelu F9). Rośnie z 0,7 GB w menu do 2 GB w świecie razem z liczbą shaderów, więc najpewniej to pamięć sterownika (skompilowane shadery, bufory poleceń), zasoby FSR 4 i bufor ekranu. Nie rozpisane dokładniej.
+
 ## Znane problemy i ryzyka
 
 - **Pamięć to główna blokada.** Na APU GPU i CPU dzielą jeden RAM, a vodka trzyma osobne kopie pamięci gry dla GPU (pula Copies, sterta gry). Realna poprawa wymaga, żeby GPU czytało pamięć gry bezpośrednio (D3D12 na UMA na to pozwala). To duża zmiana w warstwie GPU.

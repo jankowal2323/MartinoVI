@@ -38,6 +38,9 @@ param(
     [switch]$NoRayTracing,
     # D3D12 device-removed data (breadcrumbs, page faults) for a GPU hang.
     [switch]$Dred,
+    # The title's render targets in the old placed layout (1235 MB on the
+    # 780M) instead of the tiled one (404 MB, LARP_ALIAS_TILED=force).
+    [switch]$NoAliasTiled,
     # Layer and title memory targets (vodka run --card-budget / --stream-budget), MB.
     [int]$CardBudget = 0,
     [int]$StreamBudget = 0,
@@ -70,6 +73,7 @@ $env:LARP_PIPELINE_MEMORY_GATE = 'commit'
 $env:LARP_PIPELINE_WORKERS = '8'
 if ($NoRayTracing) { $env:LARP_RT = 'off' } else { Remove-Item Env:LARP_RT -ErrorAction SilentlyContinue }
 if ($Dred) { $env:LARP_D3D12_DRED = '1' } else { Remove-Item Env:LARP_D3D12_DRED -ErrorAction SilentlyContinue }
+if ($NoAliasTiled) { Remove-Item Env:LARP_ALIAS_TILED -ErrorAction SilentlyContinue } else { $env:LARP_ALIAS_TILED = 'force' }
 # NVIDIA-only paths stay off on the handheld.
 $env:LARP_FRAME_GENERATION = 'off'
 $env:LARP_REFLEX = 'off'
@@ -100,7 +104,7 @@ if ($Fsr -eq 'off') {
     }
 }
 
-Write-Host "MartinoVI Legion Go: $Profile/30, FSR $Fsr ($Mode), textures $TextureDetail, draw $DrawScale%, crowd $CrowdDensity%, traffic $TrafficDensity%"
+Write-Host "MartinoVI Legion Go: $Profile/30, FSR $Fsr ($Mode), textures $TextureDetail, draw $DrawScale%, crowd $CrowdDensity%, traffic $TrafficDensity%, render targets $(if ($NoAliasTiled) { 'placed' } else { 'tiled' })"
 Write-Host "frame log: $Log"
 $console = [IO.Path]::ChangeExtension($Log, '.log')
 Write-Host "console log: $console"
