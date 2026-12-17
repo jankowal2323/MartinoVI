@@ -55,6 +55,8 @@ param(
     [string]$HalfRateExtra = '',
     # Ground lighting on one frame in this many (2-8).
     [ValidateRange(2, 8)] [int]$LightingRate = 3,
+    # The title's recording threads: 5 keeps its own count and its async compute (more turn it off); 0 = the layer's default.
+    [ValidateRange(0, 8)] [int]$RecordingThreads = 0,
     [int]$CopySlabMb = 4,
     # Layer and title memory targets (vodka run --card-budget / --stream-budget), MB.
     [int]$CardBudget = 0,
@@ -91,6 +93,7 @@ if ($Dred) { $env:LARP_D3D12_DRED = '1' } else { Remove-Item Env:LARP_D3D12_DRED
 if ($PiecesChunkKb -gt 0) { $env:LARP_PIECES_CHUNK_KB = "$PiecesChunkKb" } else { Remove-Item Env:LARP_PIECES_CHUNK_KB -ErrorAction SilentlyContinue }
 if ($CopySlabMb -gt 0) { $env:LARP_COPY_SLAB_MB = "$CopySlabMb" } else { Remove-Item Env:LARP_COPY_SLAB_MB -ErrorAction SilentlyContinue }
 if ($FullRateLighting) { Remove-Item Env:LARP_HALF_RATE_PIPELINES -ErrorAction SilentlyContinue } else { $env:LARP_HALF_RATE_PIPELINES = (('a53a7977fe762268', '2fe078146e7045ff', '5a51983c7d66607b' | ForEach-Object { "$($_):$LightingRate" }) -join ',') + $(if ($HalfRateExtra) { ",$HalfRateExtra" } else { '' }) }
+if ($RecordingThreads -gt 0) { $env:LARP_SUBRENDER_WORKERS = "$RecordingThreads" } else { Remove-Item Env:LARP_SUBRENDER_WORKERS -ErrorAction SilentlyContinue }
 if ($NoAliasTiled) { Remove-Item Env:LARP_ALIAS_TILED -ErrorAction SilentlyContinue } else { $env:LARP_ALIAS_TILED = 'force' }
 # NVIDIA-only paths stay off on the handheld.
 $env:LARP_FRAME_GENERATION = 'off'
