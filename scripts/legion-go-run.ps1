@@ -54,7 +54,7 @@ param(
     # More programs to run every other frame, by hash, comma-separated.
     [string]$HalfRateExtra = '',
     # Ground lighting on one frame in this many (2-8).
-    [ValidateRange(2, 8)] [int]$LightingRate = 2,
+    [ValidateRange(2, 8)] [int]$LightingRate = 3,
     [int]$CopySlabMb = 4,
     # Layer and title memory targets (vodka run --card-budget / --stream-budget), MB.
     [int]$CardBudget = 0,

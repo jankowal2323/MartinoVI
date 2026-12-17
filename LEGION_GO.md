@@ -168,6 +168,10 @@ Nowy przełącznik `LARP_HALF_RATE_PIPELINES=<hash>,...` uruchamia wybrane progr
 
 Gracz nie widział migania ani smużenia ziemi. Hashe dotyczą wersji 1.0.2.1 gry.
 
+**Aktualizacja 17.12.2026: jedna klatka na trzy.** Skrypt (`-LightingRate 3`) i launcher (`<hash>:3`) liczą teraz te trzy programy w jednej klatce na trzy. Przebieg Z (wieczór, te same ustawienia): `a53a7977fe762268` ok. 11 ms na klatkę zamiast ok. 22, kolejka graficzna GPU ok. 66 ms zamiast ok. 97, FPS w świecie 10–14 (wcześniej 8–12). Gracz nie widział neonów, smużenia ani skoków jasności ziemi. `-LightingRate 2` przywraca co drugą klatkę.
+
+Odrzucone: kolejne programy co drugą klatkę (`39f0e9aeb156a61c`, `b80cd30e37e3fa05`, `ba8d7e9186d13c60`, `915ed81ea580a276`, `b58eb3ca6ee46427`) dają czerwono świecące krzaki i trawę („neony”), wspólnym winowajcą obu prób był `39f0e9aeb156a61c`. Ograniczenie pętli świateł w programach oświetlenia ziemi do 2 z 8 słów maski nie zmieniło ich kosztu (przebieg Y).
+
 Inne sprawdzone w tej sesji, bez zysku FPS: `LARP_SUBMIT_AHEAD=1`, sterty kart 32 MB z zapasem tekstur 128 MB (−0,3 GB pamięci GPU), czyszczenie pul poleceń, tryb mocy 30 W (+ok. 2 FPS, przegrzewanie), generacja klatek (odrzucona przez gracza z powodu opóźnienia). Dane tekstur gry nie są zdublowane w RAM: Windows już je oddaje.
 
 ## Znane problemy i ryzyka

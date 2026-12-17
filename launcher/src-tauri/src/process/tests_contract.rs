@@ -53,7 +53,7 @@ fn shared() -> Env {
         ("LARP_ALIAS_TILED", "force"),
         ("LARP_PIECES_CHUNK_KB", "1024"),
         ("LARP_COPY_SLAB_MB", "4"),
-        ("LARP_HALF_RATE_PIPELINES", "a53a7977fe762268,2fe078146e7045ff,5a51983c7d66607b"),
+        ("LARP_HALF_RATE_PIPELINES", "a53a7977fe762268:3,2fe078146e7045ff:3,5a51983c7d66607b:3"),
         ("LARP_DLSS_PATH", "@/dlss"),
         ("LARP_FSR_PATH", "@/fsr"),
         ("LARP_RT", "hardware"),
