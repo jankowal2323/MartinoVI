@@ -184,6 +184,24 @@ Zysk ok. 5%; czarnych plam gracz nie widział. Zmiana tłumacza oznacza jednoraz
 
 Inne sprawdzone w tej sesji, bez zysku FPS: `LARP_SUBMIT_AHEAD=1`, sterty kart 32 MB z zapasem tekstur 128 MB (−0,3 GB pamięci GPU), czyszczenie pul poleceń, tryb mocy 30 W (+ok. 2 FPS, przegrzewanie), generacja klatek (odrzucona przez gracza z powodu opóźnienia). Dane tekstur gry nie są zdublowane w RAM: Windows już je oddaje.
 
+### Podsumowanie prób z 17.12.2026: gdzie jest granica
+
+Stałych 30 FPS w 720p z FSR 4 na Radeonie 780M przy ok. 20 W nie udało się osiągnąć. Pomiary czasu GPU (`LARP_CARD_TIMES=1`), noc w grze:
+
+| Wariant | FPS w świecie | Obraz |
+|---|---|---|
+| domyślny (FSR 4 Quality, dystans 70%, światło 1/3, szybka matematyka) | ok. 9–10 (wieczór 10–14) | pełny |
+| ray tracing wyłączony (`-NoRayTracing`), FSR 4 Performance, dystans 35–50%, opcje gry „low” | 18–22 | brak światła odbitego: ciemne wnętrza, mleczna mgła |
+| RT włączony, opcje „low”, światło 1/8, dystans 35% | ok. 15–17 | usterki światła |
+| RT włączony, FSR 4 Ultra Performance (432×240), dystans 20% | ok. 16 | jak PS2, niegrywalne |
+| profil „zbalansowany” (RT, ustawienia domyślne, FSR 4 Performance, 50%) | ok. 9–10 | pełny |
+
+Wnioski:
+- Najdroższe programy (`a53a7977fe762268`, `2fe078146e7045ff`, `5a51983c7d66607b`, `b80cd30e37e3fa05`, `ba8d7e9186d13c60`) znikają całkiem przy `LARP_RT=off`: liczą oświetlenie odbite (GI) w punktach trafień promieni. Ich koszt nie zależy od rozdzielczości renderu, tylko od sceny i pory dnia (w nocy więcej świateł).
+- Ograniczenie pętli świateł tych programów, async compute gry (`-RecordingThreads 5`) i opcje jakości gry na „low” nie zmieniły ich kosztu istotnie.
+- Złożenie głębi ostrości (`456f02b52910aabc`, ok. 4–5 ms) wykonuje się także przy `depth_of_field = off`; przy wyłączonej głębi ostrości można je pominąć bez zmiany obrazu (`LARP_SKIP_PIPELINES=456f02b52910aabc`).
+- Wyniki innych osób na Z1 Extreme / 780M (doniesienia prasowe, 12.2026): 14–22 FPS bez generowania klatek, także przy 30 W; ok. 40 FPS tylko z generowaniem klatek.
+
 ## Znane problemy i ryzyka
 
 - **Pamięć to główna blokada.** Na APU GPU i CPU dzielą jeden RAM, a vodka trzyma osobne kopie pamięci gry dla GPU (pula Copies, sterta gry). Realna poprawa wymaga, żeby GPU czytało pamięć gry bezpośrednio (D3D12 na UMA na to pozwala). To duża zmiana w warstwie GPU.
