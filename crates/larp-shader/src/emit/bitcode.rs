@@ -329,6 +329,9 @@ pub(crate) struct Module {
     mds: Vec<MdDef>,
     named: Vec<(String, Vec<Md>)>,
     fast_fp: bool,
+    /// The fast-math flags [`Self::fast_fp`] puts on f32 arithmetic: `0x1f`
+    /// (`fast`), or `0x19` without `nnan`/`ninf` ([`super::SAFE_FAST_FP`]).
+    fast_flags: u64,
     /// Output signature IDs whose arithmetic must stay strictly IEEE-exact
     /// (`SV_Position`, `SV_Depth*`, `SV_ClipDistance`, `SV_CullDistance`) so
     /// depth prepass and G-buffer passes match bit-for-bit (`DepthFunc = EQUAL`).
@@ -555,6 +558,11 @@ impl Module {
     /// instructions and fast-math algebraic folding in [`Module::optimise`].
     pub fn set_fast_fp(&mut self, on: bool) {
         self.fast_fp = on;
+    }
+
+    /// The fast-math flags of [`Self::set_fast_fp`]'s f32 arithmetic.
+    pub fn set_fast_flags(&mut self, flags: u64) {
+        self.fast_flags = flags;
     }
 
     /// Marks output signature IDs whose backward dataflow cone must stay
@@ -2242,7 +2250,8 @@ impl Module {
                             && matches!(self.types[inst.ty.0 as usize], TypeDef::Float)
                             && matches!(op, Bin::Add | Bin::Sub | Bin::Mul | Bin::SDiv)
                         {
-                            w.record(2, &[rel(*a), rel(*b), op.code(), 0x1f]);
+                            let flags = if self.fast_flags == 0 { 0x1f } else { self.fast_flags };
+                            w.record(2, &[rel(*a), rel(*b), op.code(), flags]);
                         } else {
                             w.record(2, &[rel(*a), rel(*b), op.code()]);
                         }

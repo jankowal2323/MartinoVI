@@ -172,6 +172,16 @@ Gracz nie widział migania ani smużenia ziemi. Hashe dotyczą wersji 1.0.2.1 gr
 
 Odrzucone: kolejne programy co drugą klatkę (`39f0e9aeb156a61c`, `b80cd30e37e3fa05`, `ba8d7e9186d13c60`, `915ed81ea580a276`, `b58eb3ca6ee46427`) dają czerwono świecące krzaki i trawę („neony”), wspólnym winowajcą obu prób był `39f0e9aeb156a61c`. Ograniczenie pętli świateł w programach oświetlenia ziemi do 2 z 8 słów maski nie zmieniło ich kosztu (przebieg Y).
 
+**Bezpieczna szybka matematyka w shaderach na AMD (17.12.2026).** Przeniesione z VGLALALA/vodka-rdna (v1.4.0, commit 72a4ee1): na kartach AMD poza RX 9000 tłumacz włącza szybką matematykę zmiennoprzecinkową bez flag `nnan`/`ninf` (`0x19`), które na RX 6000/7000 dawały czarne plamy w cieniu. `LARP_AMD_FAST_FP=0` wyłącza ją całkiem, `=1` daje pełną. Porównanie z tego samego zapisu (noc, na stojąco, 35 s):
+
+| Na klatkę | Bez (AMD_FAST_FP=0) | Bezpieczna szybka |
+|---|---|---|
+| `a53a7977fe762268` | 20,4 ms | 18,5 ms |
+| `2fe078146e7045ff` | 10,0 ms | 9,3 ms |
+| kolejka graficzna GPU | 112 ms | 107 ms |
+
+Zysk ok. 5%; czarnych plam gracz nie widział. Zmiana tłumacza oznacza jednorazową pełną kompilację shaderów (3–7 min).
+
 Inne sprawdzone w tej sesji, bez zysku FPS: `LARP_SUBMIT_AHEAD=1`, sterty kart 32 MB z zapasem tekstur 128 MB (−0,3 GB pamięci GPU), czyszczenie pul poleceń, tryb mocy 30 W (+ok. 2 FPS, przegrzewanie), generacja klatek (odrzucona przez gracza z powodu opóźnienia). Dane tekstur gry nie są zdublowane w RAM: Windows już je oddaje.
 
 ## Znane problemy i ryzyka

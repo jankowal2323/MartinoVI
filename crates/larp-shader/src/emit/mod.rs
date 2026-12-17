@@ -218,6 +218,16 @@ pub(crate) const FAST_FP: u32 = 512;
 /// multiply elsewhere as programs without a check do.
 pub(crate) const CLASS_CONE_MUL: u32 = 16384;
 
+/// With [`FAST_FP`]: the f32 arithmetic's fast-math flags leave out `nnan` and
+/// `ninf` (`0x19`: `UnsafeAlgebra | nsz | arcp`, not `0x1f`). Adapted from
+/// VGLALALA/vodka-rdna 72a4ee1 (v1.4.0, "safe AMD Fast-FP"): with them, the AMD
+/// compiler drops NaN/Inf guards and lighting shows black patches in shade on
+/// RX 6000/7000 cards; without them the rest of the fast float math (direct
+/// min/max/fract/mad, folding) stays. The AMD default outside RX 9000 unless
+/// `LARP_AMD_FAST_FP` says (`1`: full fast math, `0`: none). Not a pass: only
+/// the default sets it, and the shader cache keys on it with the mask.
+pub(crate) const SAFE_FAST_FP: u32 = 1 << 20;
+
 static RX_9000: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 // VGLALALA, vodka-rdna #76. Keep v0.7.0's default pass mask on the
@@ -314,10 +324,10 @@ fn shader_passes(value: Option<&str>, amd_fast: Option<&str>, amd: bool) -> u32 
             None => v.parse().ok(),
         });
     let all = bitcode::opt::ALL | FAST_MUL_LEGACY | FAST_FP | CLASS_CONE_MUL;
-    let default = if amd && lighting_override(amd_fast) != Some(true) {
-        all & !(FAST_FP | FAST_MUL_LEGACY | CLASS_CONE_MUL)
-    } else {
-        all
+    let default = match (amd, lighting_override(amd_fast)) {
+        (true, None) => (all & !(FAST_MUL_LEGACY | CLASS_CONE_MUL)) | SAFE_FAST_FP,
+        (true, Some(false)) => all & !(FAST_FP | FAST_MUL_LEGACY | CLASS_CONE_MUL),
+        _ => all,
     };
     parsed.map_or(default, |n| n & all)
 }
@@ -350,9 +360,15 @@ fn fast_fp_is_on_by_default_and_can_be_disabled() {
 fn amd_lighting_masks_only_fast_math_unless_explicitly_requested() {
     let all = shader_passes(None, None, false);
     let strict = all & !(FAST_FP | FAST_MUL_LEGACY | CLASS_CONE_MUL);
+    let safe = (all & !(FAST_MUL_LEGACY | CLASS_CONE_MUL)) | SAFE_FAST_FP;
     assert_ne!(strict, all);
+    assert_ne!(safe & FAST_FP, 0);
     for mask in [None, Some(""), Some("bogus")] {
-        for fast in [None, Some("0"), Some(" OFF "), Some("false"), Some("typo")] {
+        for fast in [None, Some("typo")] {
+            assert_eq!(shader_passes(mask, fast, true), safe);
+            assert_eq!(shader_passes(mask, fast, false), all);
+        }
+        for fast in [Some("0"), Some(" OFF "), Some("false")] {
             assert_eq!(shader_passes(mask, fast, true), strict);
             assert_eq!(shader_passes(mask, fast, false), all);
         }
